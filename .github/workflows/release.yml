@@ -304,16 +304,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed \
             cmake ninja pkgconf wayland wayland-protocols libpipewire wl-clipboard \
-            curl bzip2 tar zstd python esbuild nodejs
-
-      - name: Cache Mbed TLS (Linux x86_64)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: tailrtc/.deps/mbedtls-min
-          key: mbedtls-linux-${{ runner.arch }}-${{ hashFiles('tailrtc/scripts/build_mbedtls_min.sh', 'tailrtc/third_party/mbedtls_tailrtc_config.h') }}
-
-      - name: Build minimal Mbed TLS
-        run: ./tailrtc/scripts/build_mbedtls_min.sh
+            curl openssl bzip2 tar zstd python esbuild nodejs
 
       - name: Build Arch package
         env:
