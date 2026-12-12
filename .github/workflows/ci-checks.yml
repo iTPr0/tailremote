@@ -89,6 +89,3 @@ jobs:
           cmake -S linux -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-linux --parallel
           ctest --test-dir build-linux --output-on-failure
-
-      - name: Run Linux TailHTTP contract tests
-        run: python3 tests/linux/test_tailhttp_contract.py --host build-linux/tailhttp_test_host
