@@ -12,6 +12,7 @@ on:
       - 'tests/linux/test_tailhttp_contract.py'
       - 'tailrtc/**'
       - 'linux/**'
+      - 'shared/transfer_pacer.h'
       - '.github/workflows/ci-checks.yml'
   workflow_dispatch:
 
