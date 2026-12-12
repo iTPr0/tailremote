@@ -121,11 +121,11 @@ jobs:
           path: tailrtc/.deps/mbedtls-min
           key: mbedtls-macos-${{ runner.arch }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('tailrtc/scripts/build_mbedtls_min.sh', 'tailrtc/third_party/mbedtls_tailrtc_config.h', 'tailrtc/third_party/apple_alt/**') }}
 
-      - name: Install esbuild for AST web minification
+      - name: Install esbuild and xz
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_CLEANUP: '1'
-        run: brew install esbuild
+        run: brew install esbuild xz
 
       - name: macOS Release GUI smoke & deterministic UI fuzzer
         run: |
@@ -186,6 +186,7 @@ jobs:
           name: macos-arm64
           path: |
             macos/dist/TailRemote-${{ needs.meta.outputs.version }}-arm64.zip
+            macos/dist/TailRemote-${{ needs.meta.outputs.version }}-arm64.tar.xz
             macos/dist/TailRemote-${{ needs.meta.outputs.version }}-arm64.dmg
 
   build-windows:
@@ -379,6 +380,7 @@ jobs:
           V="${{ needs.meta.outputs.version }}"
           [[ -f "release-artifacts/TailRemote-${V}-arm64.dmg" ]] && cp "release-artifacts/TailRemote-${V}-arm64.dmg" "latest-aliases/TailRemote-arm64.dmg"
           [[ -f "release-artifacts/TailRemote-${V}-arm64.zip" ]] && cp "release-artifacts/TailRemote-${V}-arm64.zip" "latest-aliases/TailRemote-arm64.zip"
+          [[ -f "release-artifacts/TailRemote-${V}-arm64.tar.xz" ]] && cp "release-artifacts/TailRemote-${V}-arm64.tar.xz" "latest-aliases/TailRemote-arm64.tar.xz"
           [[ -f "release-artifacts/TailRemote-${V}-windows-x64-setup.exe" ]] && cp "release-artifacts/TailRemote-${V}-windows-x64-setup.exe" "latest-aliases/TailRemote-windows-x64-setup.exe"
           [[ -f "release-artifacts/TailRemote-${V}-windows-x64.zip" ]] && cp "release-artifacts/TailRemote-${V}-windows-x64.zip" "latest-aliases/TailRemote-windows-x64.zip"
           shopt -s nullglob
