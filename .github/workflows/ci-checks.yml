@@ -9,6 +9,8 @@ on:
       - 'scripts/minify-web.py'
       - 'tests/*.test.mjs'
       - 'tests/web_smoke.py'
+      - 'tests/e2e/smoke/cdp.py'
+      - 'tests/e2e/smoke/__init__.py'
       - 'tests/linux/test_tailhttp_contract.py'
       - 'tailrtc/**'
       - 'linux/**'
