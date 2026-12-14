@@ -77,15 +77,15 @@ jobs:
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${{ needs.meta.outputs.version }}" macos/Packaging/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ needs.meta.outputs.version }}" macos/Packaging/Info.plist
 
-      - name: Import Apple Developer ID certificate (if configured)
+      - name: Import Apple Developer ID certificate
         env:
           MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
           MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
           KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD || 'tailremote-ci-temp' }}
         run: |
           if [[ -z "$MACOS_CERT_P12" || -z "$MACOS_CERT_PASSWORD" ]]; then
-            echo "Skipping certificate import (MACOS_CERT_P12 / MACOS_CERT_PASSWORD not set)."
-            exit 0
+            echo "::error::Missing required macOS signing secrets (MACOS_CERT_P12 / MACOS_CERT_PASSWORD)."
+            exit 1
           fi
           KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
           CERT_PATH="$RUNNER_TEMP/cert.p12"
@@ -99,15 +99,15 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           rm -f "$CERT_PATH"
 
-      - name: Store Apple notarytool profile (if configured)
+      - name: Store Apple notarytool profile
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
           if [[ -z "$APPLE_ID" || -z "$APPLE_TEAM_ID" || -z "$APPLE_APP_PASSWORD" ]]; then
-            echo "Skipping notarization setup (APPLE_ID / APPLE_TEAM_ID / APPLE_APP_PASSWORD not set)."
-            exit 0
+            echo "::error::Missing required Apple notarization secrets (APPLE_ID / APPLE_TEAM_ID / APPLE_APP_PASSWORD)."
+            exit 1
           fi
           xcrun notarytool store-credentials tailremote-ci \
             --apple-id "$APPLE_ID" \
@@ -134,6 +134,8 @@ jobs:
           python3 tests/macos/ui_smoke_fuzz.py --app macos/.build/TailRemote.app
 
       - name: Build and package macOS app
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: ./macos/release.sh
 
       - name: macOS Release smoke gate
@@ -184,6 +186,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos-arm64
+          if-no-files-found: error
           path: |
             macos/dist/TailRemote-${{ needs.meta.outputs.version }}-arm64.zip
             macos/dist/TailRemote-${{ needs.meta.outputs.version }}-arm64.tar.xz

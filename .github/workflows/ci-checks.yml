@@ -14,11 +14,13 @@ on:
       - 'tests/e2e/smoke/web_harness.py'
       - 'tests/e2e/smoke/__init__.py'
       - 'tests/linux/test_tailhttp_contract.py'
+      - 'tests/macos/test_release_contract.py'
       - 'tailrtc/**'
       - 'linux/**'
       - 'macos/**'
       - 'shared/**'
       - '.github/workflows/ci-checks.yml'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
 
 permissions:
@@ -127,3 +129,6 @@ jobs:
         env:
           TAILREMOTE_SKIP_WEBRTC: '1'
         run: swift test --package-path macos --disable-automatic-resolution --filter HostHTTPServerTests
+
+      - name: Run macOS release contract tests
+        run: python3 -m unittest -v tests/macos/test_release_contract.py
