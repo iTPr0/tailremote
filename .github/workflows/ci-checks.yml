@@ -7,6 +7,7 @@ on:
     paths:
       - 'web/**'
       - 'scripts/minify-web.py'
+      - 'scripts/minify_web_assets.py'
       - 'tests/*.test.mjs'
       - 'tests/clipboard-harness.mjs'
       - 'tests/web_smoke.py'
