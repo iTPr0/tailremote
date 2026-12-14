@@ -24,7 +24,7 @@ on:
       draft:
         description: 'Create GitHub Release as a draft (e.g. before swapping in signed Windows binaries)'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -398,21 +398,27 @@ jobs:
           RELEASE_NOTES: ${{ inputs.notes || format('TailRemote {0}', needs.meta.outputs.tag) }}
         run: |
           printf '%s' "$RELEASE_NOTES" > release-notes.txt
-          if gh release view "${{ needs.meta.outputs.tag }}" >/dev/null 2>&1; then
-            git fetch origin "refs/tags/${{ needs.meta.outputs.tag }}:refs/tags/${{ needs.meta.outputs.tag }}"
-            TAG_SHA=$(git rev-parse "${{ needs.meta.outputs.tag }}^{commit}")
-            if [[ "$TAG_SHA" != "$GITHUB_SHA" ]]; then
-              echo "::error::Release tag ${{ needs.meta.outputs.tag }} points to $TAG_SHA; expected $GITHUB_SHA."
+          TAG="${{ needs.meta.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            IS_DRAFT=$(gh release view "$TAG" --json isDraft --jq .isDraft)
+            if [[ "$IS_DRAFT" != "true" ]]; then
+              echo "::error::Refusing to overwrite assets on published release $TAG"
               exit 1
             fi
-            gh release upload "${{ needs.meta.outputs.tag }}" release-artifacts/* latest-aliases/* --clobber
+            git fetch origin "refs/tags/${TAG}:refs/tags/${TAG}"
+            TAG_SHA=$(git rev-parse "${TAG}^{commit}")
+            if [[ "$TAG_SHA" != "$GITHUB_SHA" ]]; then
+              echo "::error::Release tag ${TAG} points to $TAG_SHA; expected $GITHUB_SHA."
+              exit 1
+            fi
+            gh release upload "$TAG" release-artifacts/* latest-aliases/* --clobber
           else
             EXTRA_FLAG="--latest"
             if [[ "${{ inputs.draft }}" == "true" ]]; then
               EXTRA_FLAG="--draft"
             fi
-            gh release create "${{ needs.meta.outputs.tag }}" release-artifacts/* latest-aliases/* \
-            --title "TailRemote ${{ needs.meta.outputs.tag }}" \
+            gh release create "$TAG" release-artifacts/* latest-aliases/* \
+            --title "TailRemote ${TAG}" \
             --target "$GITHUB_SHA" \
             --notes-file release-notes.txt \
             "$EXTRA_FLAG"
