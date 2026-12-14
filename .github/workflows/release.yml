@@ -207,7 +207,7 @@ jobs:
       - name: Install esbuild for AST web minification
         shell: pwsh
         run: |
-          npm install -g esbuild
+          npm install -g esbuild@0.28.2
           $npmRoot = (npm root -g).Trim()
           foreach ($cand in @(
             (Join-Path $npmRoot 'esbuild\node_modules\@esbuild\win32-x64\esbuild.exe'),
