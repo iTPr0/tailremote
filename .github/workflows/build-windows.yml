@@ -4,19 +4,21 @@ on:
   push:
     branches:
       - main
-    tags:
-      - 'v*'
-    paths-ignore:
-      - 'README.md'
-      - 'README.*.md'
-      - 'SECURITY.md'
-      - 'CHANGELOG.md'
-      - 'docs/**'
-      - 'macos/**'
-      - 'scripts/extract-changelog.py'
-      - '.github/workflows/close-prs.yml'
-      - '.github/workflows/release.yml'
-      - '.github/workflows/ci-checks.yml'
+    paths:
+      - 'windows/**'
+      - 'tailrtc/**'
+      - 'shared/**'
+      - 'tests/windows/**'
+      - '.github/workflows/build-windows.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'windows/**'
+      - 'tailrtc/**'
+      - 'shared/**'
+      - 'tests/windows/**'
+      - '.github/workflows/build-windows.yml'
   workflow_dispatch:
 
 permissions:
@@ -27,7 +29,7 @@ env:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  cancel-in-progress: true
 
 jobs:
   build-windows:
