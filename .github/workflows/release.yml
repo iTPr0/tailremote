@@ -17,6 +17,13 @@ on:
           - test-signing
           - release-signing
         default: test-signing
+      windows_signing:
+        description: 'Windows code signing mode (external hardware signing or SignPath.io)'
+        type: choice
+        options:
+          - external
+          - signpath
+        default: external
       publish_cloudflare:
         description: 'Upload fallback binaries to R2 and deploy latest.json to Cloudflare Pages'
         type: boolean
@@ -40,21 +47,54 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
       signing_policy: ${{ steps.v.outputs.signing_policy }}
+      windows_signing: ${{ steps.v.outputs.windows_signing }}
+      draft: ${{ steps.v.outputs.draft }}
+      publish_cloudflare: ${{ steps.v.outputs.publish_cloudflare }}
     steps:
       - id: v
         shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_SIGNING_POLICY: ${{ inputs.signing_policy }}
+          INPUT_WINDOWS_SIGNING: ${{ inputs.windows_signing }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+          INPUT_PUBLISH_CLOUDFLARE: ${{ inputs.publish_cloudflare }}
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            RAW="${{ inputs.version }}"
-            POLICY="${{ inputs.signing_policy }}"
+            RAW="$INPUT_VERSION"
+            POLICY="$INPUT_SIGNING_POLICY"
+            WIN_SIGNING="${INPUT_WINDOWS_SIGNING:-external}"
+            DRAFT="$INPUT_DRAFT"
+            PUBLISH_CF="$INPUT_PUBLISH_CLOUDFLARE"
           else
             RAW="${GITHUB_REF_NAME}"
             POLICY="release-signing"
+            WIN_SIGNING="external"
+            DRAFT="true"
+            PUBLISH_CF="false"
+          fi
+          if [[ "$WIN_SIGNING" != "external" && "$WIN_SIGNING" != "signpath" ]]; then
+            echo "::error::Invalid windows_signing mode: ${WIN_SIGNING}"
+            exit 1
+          fi
+          if [[ "$WIN_SIGNING" == "external" ]]; then
+            if [[ "$POLICY" == "release-signing" && "$DRAFT" != "true" ]]; then
+              echo "::error::Refusing non-draft release when windows_signing is 'external'. Keep draft=true until signed Windows binaries are uploaded."
+              exit 1
+            fi
+            DRAFT="true"
+            if [[ "$PUBLISH_CF" == "true" ]]; then
+              echo "::notice::Disabling Cloudflare publish while windows_signing is 'external'."
+              PUBLISH_CF="false"
+            fi
           fi
           VERSION="${RAW#v}"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
           echo "signing_policy=${POLICY}" >> "$GITHUB_OUTPUT"
+          echo "windows_signing=${WIN_SIGNING}" >> "$GITHUB_OUTPUT"
+          echo "draft=${DRAFT}" >> "$GITHUB_OUTPUT"
+          echo "publish_cloudflare=${PUBLISH_CF}" >> "$GITHUB_OUTPUT"
 
   build-macos:
     if: needs.meta.outputs.signing_policy == 'release-signing'
@@ -268,6 +308,7 @@ jobs:
           ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
 
       - name: Check SignPath secrets
+        if: needs.meta.outputs.windows_signing == 'signpath'
         shell: pwsh
         env:
           SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -277,8 +318,8 @@ jobs:
             throw 'SIGNPATH_API_TOKEN and SIGNPATH_ORGANIZATION_ID are required.'
           }
 
-      - name: Upload unsigned Windows artifacts for SignPath
-        id: signpath_artifact
+      - name: Upload unsigned Windows artifacts
+        id: unsigned_windows_artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-x64-unsigned
@@ -288,6 +329,7 @@ jobs:
           if-no-files-found: error
 
       - name: Submit Windows artifacts to SignPath.io
+        if: needs.meta.outputs.windows_signing == 'signpath'
         uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2.3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -295,18 +337,21 @@ jobs:
           project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG || 'tailremote' }}
           signing-policy-slug: ${{ needs.meta.outputs.signing_policy }}
           artifact-configuration-slug: windows-zip
-          github-artifact-id: ${{ steps.signpath_artifact.outputs.artifact-id }}
+          github-artifact-id: ${{ steps.unsigned_windows_artifact.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: dist-signed
 
       - name: Signed Windows installer size ledger
+        if: needs.meta.outputs.windows_signing == 'signpath'
         shell: pwsh
         run: |
           $setup = 'dist-signed/TailRemote-${{ needs.meta.outputs.version }}-windows-x64-setup.exe'
           $setupBytes = (Get-Item -LiteralPath $setup).Length
           "Signed Windows setup.exe: $setupBytes bytes." >> $env:GITHUB_STEP_SUMMARY
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - name: Upload signed Windows artifacts
+        if: needs.meta.outputs.windows_signing == 'signpath'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-x64
           path: |
@@ -376,6 +421,7 @@ jobs:
           path: release-artifacts
 
       - name: Download final Windows artifacts
+        if: needs.meta.outputs.windows_signing == 'signpath'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: windows-x64
@@ -388,6 +434,7 @@ jobs:
           path: release-artifacts
 
       - name: Generate latest.json
+        if: needs.meta.outputs.windows_signing == 'signpath'
         env:
           RELEASE_NOTES: ${{ inputs.notes }}
         run: |
@@ -426,7 +473,19 @@ jobs:
           RELEASE_NOTES: ${{ inputs.notes || format('TailRemote {0}', needs.meta.outputs.tag) }}
         run: |
           printf '%s' "$RELEASE_NOTES" > release-notes.txt
+          V="${{ needs.meta.outputs.version }}"
           TAG="${{ needs.meta.outputs.tag }}"
+          WIN_SIGNING="${{ needs.meta.outputs.windows_signing }}"
+          DRAFT="${{ needs.meta.outputs.draft }}"
+          if [[ "$WIN_SIGNING" != "signpath" ]]; then
+            DRAFT="true"
+          fi
+          if [[ "$DRAFT" != "true" ]]; then
+            if [[ ! -f "release-artifacts/TailRemote-${V}-windows-x64.zip" || ! -f "release-artifacts/TailRemote-${V}-windows-x64-setup.exe" ]]; then
+              echo "::error::Refusing to publish non-draft release without signed Windows artifacts."
+              exit 1
+            fi
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             IS_DRAFT=$(gh release view "$TAG" --json isDraft --jq .isDraft)
             if [[ "$IS_DRAFT" != "true" ]]; then
@@ -442,7 +501,7 @@ jobs:
             gh release upload "$TAG" release-artifacts/* latest-aliases/* --clobber
           else
             EXTRA_FLAG="--latest"
-            if [[ "${{ inputs.draft }}" == "true" ]]; then
+            if [[ "$DRAFT" == "true" ]]; then
               EXTRA_FLAG="--draft"
             fi
             gh release create "$TAG" release-artifacts/* latest-aliases/* \
@@ -461,7 +520,7 @@ jobs:
             release-artifacts/SHA256SUMS.txt
 
       - name: Upload fallback binaries to Cloudflare R2 (if configured)
-        if: ${{ inputs.publish_cloudflare }}
+        if: needs.meta.outputs.publish_cloudflare == 'true' && needs.meta.outputs.windows_signing == 'signpath'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -482,7 +541,7 @@ jobs:
 
       - name: Check Cloudflare Pages secrets
         id: cf_cfg
-        if: ${{ inputs.publish_cloudflare }}
+        if: needs.meta.outputs.publish_cloudflare == 'true' && needs.meta.outputs.windows_signing == 'signpath'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -494,7 +553,7 @@ jobs:
           fi
 
       - name: Deploy latest.json to Cloudflare Pages (if configured)
-        if: steps.cf_cfg.outputs.enabled == 'true'
+        if: steps.cf_cfg.outputs.enabled == 'true' && needs.meta.outputs.windows_signing == 'signpath'
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
