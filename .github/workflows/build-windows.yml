@@ -8,6 +8,9 @@ on:
       - 'windows/**'
       - 'tailrtc/**'
       - 'shared/**'
+      - 'web/**'
+      - 'scripts/minify-web.py'
+      - 'scripts/minify_web_assets.py'
       - 'tests/windows/**'
       - '.github/workflows/build-windows.yml'
   pull_request:
@@ -17,6 +20,9 @@ on:
       - 'windows/**'
       - 'tailrtc/**'
       - 'shared/**'
+      - 'web/**'
+      - 'scripts/minify-web.py'
+      - 'scripts/minify_web_assets.py'
       - 'tests/windows/**'
       - '.github/workflows/build-windows.yml'
   workflow_dispatch:
