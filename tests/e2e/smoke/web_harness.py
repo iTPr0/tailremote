@@ -66,15 +66,6 @@ def find_chrome() -> str:
     raise FileNotFoundError("Could not locate Chrome/Chromium executable. Set CHROME env var.")
 
 
-def _tail_stderr(stderr_file: Path, max_lines: int = 20) -> str:
-    try:
-        lines = stderr_file.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
-        return ""
-    tail = "\n".join(lines[-max_lines:]).strip()
-    return f"\nChrome stderr:\n{tail}" if tail else ""
-
-
 def launch_chrome(chrome_path: str, profile_dir: Path) -> tuple[subprocess.Popen[bytes], str]:
     flags = [
         chrome_path,
@@ -84,28 +75,23 @@ def launch_chrome(chrome_path: str, profile_dir: Path) -> tuple[subprocess.Popen
         "--no-default-browser-check",
         f"--user-data-dir={profile_dir}",
         "--remote-debugging-port=0",
-        "--lang=en-US",
         "--window-size=1280,900",
     ]
     if platform.system() == "Linux":
-        flags.extend(["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"])
+        flags.extend(["--no-sandbox", "--disable-dev-shm-usage"])
     flags.append("about:blank")
 
-    stderr_file = profile_dir / "chrome-stderr.log"
-    with stderr_file.open("wb") as stderr_handle:
-        proc = subprocess.Popen(
-            flags,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=stderr_handle,
-        )
+    proc = subprocess.Popen(
+        flags,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     port_file = profile_dir / "DevToolsActivePort"
-    deadline = time.monotonic() + 30.0
+    deadline = time.monotonic() + 15.0
     while time.monotonic() < deadline:
         if proc.poll() is not None:
-            raise RuntimeError(
-                f"Chrome exited unexpectedly with code {proc.returncode}{_tail_stderr(stderr_file)}"
-            )
+            raise RuntimeError(f"Chrome exited unexpectedly with code {proc.returncode}")
         if port_file.is_file():
             try:
                 lines = port_file.read_text(encoding="utf-8").strip().splitlines()
@@ -116,7 +102,7 @@ def launch_chrome(chrome_path: str, profile_dir: Path) -> tuple[subprocess.Popen
         time.sleep(0.05)
 
     proc.terminate()
-    raise TimeoutError(f"Timed out waiting for Chrome DevToolsActivePort{_tail_stderr(stderr_file)}")
+    raise TimeoutError("Timed out waiting for Chrome DevToolsActivePort")
 
 
 def _is_extension_url(url: str | None) -> bool:

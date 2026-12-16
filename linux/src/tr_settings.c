@@ -201,8 +201,34 @@ static bool parse_share_tab_from_doc(const tr_jv_t *root) {
     return (tab && strcmp(tab, "direct") == 0);
 }
 
+static void parse_access_from_doc(const tr_jv_t *root, tr_access_settings_t *out) {
+    memset(out, 0, sizeof(*out));
+    if (!root) return;
+    const char *pwd = tr_jv_str(tr_jv_get(root, "accessPassword"), NULL);
+    if (pwd && pwd[0]) {
+        snprintf(out->password, sizeof(out->password), "%s", pwd);
+    }
+    const char *tok = tr_jv_str(tr_jv_get(root, "accessToken"), NULL);
+    if (tok && tok[0]) {
+        snprintf(out->token, sizeof(out->token), "%s", tok);
+    }
+    out->approval = tr_jv_bool(tr_jv_get(root, "accessApproval"), false);
+    const tr_jv_t *peers = tr_jv_get(root, "accessApprovedPeers");
+    if (tr_jv_is_arr(peers)) {
+        size_t n = tr_jv_len(peers);
+        for (size_t i = 0; i < n && out->peer_count < TR_ACCESS_MAX_PEERS; ++i) {
+            const char *ip = tr_jv_str(tr_jv_at(peers, i), NULL);
+            if (ip && ip[0]) {
+                snprintf(out->peers[out->peer_count], TR_ACCESS_PEER_MAX, "%s", ip);
+                out->peer_count++;
+            }
+        }
+    }
+}
+
 static bool write_settings_state_locked(const char *path,
                                         const tr_direct_settings_t *dn,
+                                        const tr_access_settings_t *access,
                                         bool share_tab_direct) {
     tr_jb_t jb;
     tr_jb_init(&jb, 256);
@@ -213,6 +239,20 @@ static bool write_settings_state_locked(const char *path,
     tr_jb_kv_str(&jb, "token", dn->token);
     tr_jb_obj_end(&jb);
     tr_jb_kv_str(&jb, "shareTab", share_tab_direct ? "direct" : "tailscale");
+    if (access && access->password[0]) {
+        tr_jb_kv_str(&jb, "accessPassword", access->password);
+        tr_jb_kv_str(&jb, "accessToken", access->token);
+    }
+    if (access && access->approval) {
+        tr_jb_kv_bool(&jb, "accessApproval", true);
+    }
+    if (access && access->peer_count > 0) {
+        tr_jb_kv_arr_begin(&jb, "accessApprovedPeers");
+        for (int i = 0; i < access->peer_count; ++i) {
+            tr_jb_str(&jb, access->peers[i]);
+        }
+        tr_jb_arr_end(&jb);
+    }
     tr_jb_obj_end(&jb);
 
     size_t len = 0;
@@ -238,8 +278,66 @@ bool tr_settings_save_direct(const tr_direct_settings_t *cfg) {
     if (lock_fd < 0) return false;
     tr_jv_t *root = read_settings_doc();
     bool share_tab_direct = parse_share_tab_from_doc(root);
+    tr_access_settings_t access;
+    parse_access_from_doc(root, &access);
     tr_json_free(root);
-    bool ok = write_settings_state_locked(path, cfg, share_tab_direct);
+    bool ok = write_settings_state_locked(path, cfg, &access, share_tab_direct);
+    tr_settings_lock_release(lock_fd);
+    return ok;
+}
+
+void tr_settings_load_access(tr_access_settings_t *out) {
+    if (!out) return;
+    tr_jv_t *root = read_settings_doc();
+    parse_access_from_doc(root, out);
+    tr_json_free(root);
+}
+
+bool tr_settings_save_access(const tr_access_settings_t *cfg) {
+    if (!cfg) return false;
+    char path[PATH_MAX];
+    if (!tr_settings_path(path, sizeof(path))) return false;
+    int lock_fd = tr_settings_lock_acquire(path);
+    if (lock_fd < 0) return false;
+    tr_jv_t *root = read_settings_doc();
+    tr_direct_settings_t dn;
+    parse_direct_from_doc(root, &dn);
+    bool share_tab_direct = parse_share_tab_from_doc(root);
+    tr_json_free(root);
+    bool ok = write_settings_state_locked(path, &dn, cfg, share_tab_direct);
+    tr_settings_lock_release(lock_fd);
+    return ok;
+}
+
+bool tr_settings_add_approved_peer(const char *ip) {
+    if (!ip || !ip[0]) return false;
+    char path[PATH_MAX];
+    if (!tr_settings_path(path, sizeof(path))) return false;
+    int lock_fd = tr_settings_lock_acquire(path);
+    if (lock_fd < 0) return false;
+    tr_jv_t *root = read_settings_doc();
+    tr_direct_settings_t dn;
+    parse_direct_from_doc(root, &dn);
+    tr_access_settings_t access;
+    parse_access_from_doc(root, &access);
+    bool share_tab_direct = parse_share_tab_from_doc(root);
+    tr_json_free(root);
+
+    for (int i = 0; i < access.peer_count; ++i) {
+        if (strcmp(access.peers[i], ip) == 0) {
+            tr_settings_lock_release(lock_fd);
+            return true;
+        }
+    }
+    if (access.peer_count >= TR_ACCESS_MAX_PEERS) {
+        memmove(access.peers[0], access.peers[1],
+                (size_t)(access.peer_count - 1) * sizeof(access.peers[0]));
+        access.peer_count--;
+    }
+    snprintf(access.peers[access.peer_count], TR_ACCESS_PEER_MAX, "%s", ip);
+    access.peer_count++;
+
+    bool ok = write_settings_state_locked(path, &dn, &access, share_tab_direct);
     tr_settings_lock_release(lock_fd);
     return ok;
 }
@@ -259,8 +357,10 @@ bool tr_settings_save_share_tab_is_direct(bool is_direct) {
     tr_jv_t *root = read_settings_doc();
     tr_direct_settings_t dn;
     parse_direct_from_doc(root, &dn);
+    tr_access_settings_t access;
+    parse_access_from_doc(root, &access);
     tr_json_free(root);
-    bool ok = write_settings_state_locked(path, &dn, is_direct);
+    bool ok = write_settings_state_locked(path, &dn, &access, is_direct);
     tr_settings_lock_release(lock_fd);
     return ok;
 }

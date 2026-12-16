@@ -302,6 +302,19 @@ body.view-mode {
   background: #1d4ed8;
   border-color: #60a5fa;
 }
+#requestAccessBtn {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #d4d4d8;
+  padding: 8px 20px;
+  font-size: 13px;
+  border-radius: 999px;
+}
+#requestAccessBtn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+}
 .authError {
   margin: 0;
   font-size: 12px;
@@ -331,22 +344,23 @@ body.view-mode {
   background: #1d4ed8;
   border-color: #60a5fa;
 }
-#connection :is(#addVirtualButton, #keepDirection, #copyForAI, #dataSaverButton, #fallbackH264Button) {
+#connection :is(#addVirtualButton, #keepDirection, #copyForAI) {
   display: inline-flex;
   align-items: center;
   padding: 8px 16px;
   font-size: 13.5px;
   font-weight: 550;
-  color: #f4f4f5;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #e4e4e7;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 999px;
   text-decoration: none;
-  opacity: 0.86;
-  transition: opacity 0.15s ease, transform 0.08s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
-#connection :is(#addVirtualButton, #keepDirection, #copyForAI, #dataSaverButton, #fallbackH264Button):hover {
-  opacity: 1;
+#connection :is(#addVirtualButton, #keepDirection, #copyForAI):hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
 }
 #connection #copyForAI.copied {
   background: rgba(34, 197, 94, 0.18);
@@ -397,15 +411,13 @@ body.view-mode {
 #toolbar button {
   display: inline-flex;
   align-items: center;
-  height: 30px;
   gap: 6px;
   font-size: 13px;
   font-weight: 530;
-  line-height: 1;
   border: 0;
   background: transparent;
   color: rgba(244, 244, 245, 0.9);
-  padding: 0 11px;
+  padding: 6px 11px;
   border-radius: 999px;
 }
 #toolbar [hidden] {
@@ -440,17 +452,6 @@ body.view-mode {
   background: rgba(255, 255, 255, 0.14);
   margin: 0 2px;
 }
-#displaySwitcher, #displaySwitcherItems { display: inline-flex; align-items: center; gap: 3px; }
-#toolbar.has-quick-displays #displayButton { display: none; }
-#toolbar .disp-item { gap: 5px; padding: 0 9px; font-variant-numeric: tabular-nums; color: rgba(244, 244, 245, 0.62); transition: opacity 0.14s ease, transform 0.14s ease; }
-#toolbar .disp-item .icon { opacity: 0.72; }
-#toolbar .disp-item.active { background: rgba(255, 255, 255, 0.14); color: #fff; font-weight: 560; }
-#toolbar .disp-item.active .icon { opacity: 1; }
-#toolbar .disp-item:hover:not(.active), #toolbar .disp-item:focus-visible:not(.active) { background: rgba(255, 255, 255, 0.08); color: rgba(244, 244, 245, 0.92); }
-#toolbar .disp-item:hover .icon, #toolbar .disp-item:focus-visible .icon { opacity: 0.94; }
-#toolbar .disp-more { width: 30px; padding: 0; justify-content: center; color: rgba(244, 244, 245, 0.62); transition: opacity 0.14s ease, transform 0.14s ease; }
-#toolbar .disp-more .icon { width: 13px; height: 13px; }
-#toolbar .disp-item:active, #toolbar .disp-more:active { transform: scale(0.96); }
 #sound .icon-on,
 #sound[aria-pressed='true'] .icon-off,
 #full .icon-exit,
@@ -463,8 +464,8 @@ body.view-mode {
 }
 #toolbar #pinBarButton,
 #toolbar #updateButton {
-  width: 30px;
-  padding: 0;
+  padding: 6px;
+  aspect-ratio: 1;
   justify-content: center;
   position: relative;
 }
@@ -623,7 +624,8 @@ body.view-mode {
   transform: rotate(0deg);
 }
 #toolbar #pinBarButton[aria-pressed='true'],
-#toolbar #mouseButton[aria-pressed='true'] {
+#toolbar #mouseButton[aria-pressed='true'],
+#toolbar #keyboardButton[aria-pressed='true'] {
   background: rgba(59, 130, 246, 0.28);
   color: #93c5fd;
 }
@@ -764,43 +766,6 @@ body.view-mode {
 }
 #transferToastDismiss:hover {
   color: #ffffff;
-}
-#transferToast.clipboard-surface {
-  border-radius: 14px;
-  padding: 10px 12px;
-  flex-wrap: wrap;
-  max-width: min(360px, calc(100vw - 28px));
-}
-#transferToast.clipboard-surface #transferToastText {
-  flex: 1 1 auto;
-}
-.toastClipField {
-  flex: 1 0 100%;
-  order: 2;
-  width: 100%;
-  box-sizing: border-box;
-  margin-top: 4px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
-  color: #f4f4f5;
-  font: 12px/1.35 inherit;
-  resize: none;
-  outline: none;
-  user-select: text;
-  -webkit-user-select: text;
-}
-.toastClipField:focus {
-  border-color: rgba(59, 130, 246, 0.65);
-}
-.toastPasteField {
-  min-height: 32px;
-}
-.toastPasteField:empty::before {
-  content: attr(data-placeholder);
-  color: rgba(244, 244, 245, 0.5);
-  pointer-events: none;
 }
 #transferQueue {
   width: min(340px, calc(100vw - 28px));
@@ -1101,8 +1066,7 @@ body.view-mode {
   left: 50%;
   bottom: 0;
   transform-origin: center bottom;
-  transform: translate3d(-50%, 0, 0) scale(var(--dock-scale));
-  opacity: 1;
+  transform: translateX(-50%) scale(var(--dock-scale));
   width: 178px;
   height: calc(100px + env(safe-area-inset-bottom));
   display: grid;
@@ -1115,21 +1079,6 @@ body.view-mode {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  will-change: transform, opacity;
-  transition:
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-#mouseDock.dock-hidden {
-  opacity: 0;
-  transform: translate3d(-50%, 26px, 0) scale(calc(var(--dock-scale) * 0.9));
-  pointer-events: none;
-  transition:
-    transform 0.22s cubic-bezier(0.32, 0, 0.2, 1),
-    opacity 0.16s ease;
-}
-#mouseDock.dock-hidden * {
-  pointer-events: none;
 }
 #mouseDock::before {
   content: '';
@@ -1152,9 +1101,10 @@ body.view-mode {
     background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 #dockKeyboard {
+  --dock-kb-offset: 101px;
   position: absolute;
   z-index: 2;
-  left: 50%;
+  left: calc(50% + var(--dock-kb-offset));
   bottom: calc(max(12px, env(safe-area-inset-bottom)) + 16px);
   width: 46px;
   height: 46px;
@@ -1173,43 +1123,21 @@ body.view-mode {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  opacity: 1;
-  transform: translate3d(101px, 0, 0) scale(1);
-  will-change: transform, opacity;
   transition:
-    opacity 0.18s ease,
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-#dockKeyboard.dock-hidden {
-  opacity: 0;
-  transform: translate3d(101px, 18px, 0) scale(0.86);
-  pointer-events: none;
+    opacity 0.16s ease,
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 #viewer:has(#mouseDock.dragging) #dockKeyboard {
   opacity: 0;
-  transform: translate3d(101px, 0, 0) scale(0.86);
+  transform: scale(0.86);
   pointer-events: none;
-}
-#dockKeyboard:active {
-  transform: translate3d(101px, 0, 0) scale(0.94);
-  background: rgba(59, 130, 246, 0.36);
-  border-color: rgba(96, 165, 250, 0.65);
 }
 @media (min-width: 390px) {
   #mouseDock {
     --dock-scale: 1.12;
   }
   #dockKeyboard {
-    transform: translate3d(112px, 0, 0) scale(1);
-  }
-  #dockKeyboard.dock-hidden {
-    transform: translate3d(112px, 18px, 0) scale(0.86);
-  }
-  #viewer:has(#mouseDock.dragging) #dockKeyboard {
-    transform: translate3d(112px, 0, 0) scale(0.86);
-  }
-  #dockKeyboard:active {
-    transform: translate3d(112px, 0, 0) scale(0.94);
+    --dock-kb-offset: 112px;
   }
 }
 @media (min-width: 430px) {
@@ -1217,26 +1145,8 @@ body.view-mode {
     --dock-scale: 1.16;
   }
   #dockKeyboard {
-    transform: translate3d(116px, 0, 0) scale(1);
+    --dock-kb-offset: 116px;
   }
-  #dockKeyboard.dock-hidden {
-    transform: translate3d(116px, 18px, 0) scale(0.86);
-  }
-  #viewer:has(#mouseDock.dragging) #dockKeyboard {
-    transform: translate3d(116px, 0, 0) scale(0.86);
-  }
-  #dockKeyboard:active {
-    transform: translate3d(116px, 0, 0) scale(0.94);
-  }
-}
-#dockKeyboard.dock-solo {
-  transform: translate3d(-23px, 0, 0) scale(1);
-}
-#dockKeyboard.dock-solo.dock-hidden {
-  transform: translate3d(-23px, 18px, 0) scale(0.86);
-}
-#dockKeyboard.dock-solo:active {
-  transform: translate3d(-23px, 0, 0) scale(0.94);
 }
 #dockKeyboard[hidden] {
   display: none;
@@ -1244,6 +1154,11 @@ body.view-mode {
 #dockKeyboard .icon {
   width: 20px;
   height: 20px;
+}
+#dockKeyboard:active {
+  transform: scale(0.94);
+  background: rgba(59, 130, 246, 0.36);
+  border-color: rgba(96, 165, 250, 0.65);
 }
 #mouseDock .mouseKey {
   min-width: 0;
@@ -1499,14 +1414,13 @@ dialog {
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 16px;
   width: min(368px, calc(100% - 24px));
-  padding: 16px;
+  padding: 16px 18px 18px;
   box-shadow:
     0 18px 50px rgba(0, 0, 0, 0.52),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
   max-height: calc(100dvh - 80px);
   overflow-y: auto;
 }
-#panel[data-kind='display'] { width: min(276px, calc(100vw - 24px)); }
 dialog[open] {
   animation: popoverIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1521,6 +1435,12 @@ dialog[open] {
     opacity: 0;
   }
 }
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
 dialog button,
 dialog select {
   background-color: rgba(255, 255, 255, 0.08);
@@ -1532,18 +1452,28 @@ dialog select:hover {
   background-color: rgba(255, 255, 255, 0.14);
   border-color: rgba(255, 255, 255, 0.22);
 }
-.displaySection { display: flex; flex-direction: column; gap: 2px; }
+.sectionLabel {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--faint);
+  margin: 12px 0 6px;
+}
+.sectionLabel.first {
+  margin-top: 0;
+}
 .panelDivider {
   height: 1px;
   background: var(--line);
-  margin: 12px 0;
+  margin: 10px 0;
 }
 .displayRow {
   display: flex;
   align-items: center;
   gap: 6px;
   border-radius: 10px;
-  padding: 2px 4px;
+  padding: 2px 4px 2px 2px;
   transition: background-color 0.14s ease;
 }
 .displayRow:not(.active):hover {
@@ -1561,11 +1491,20 @@ dialog select:hover {
   min-width: 0;
   display: flex;
   align-items: center;
-  padding: 6px;
+  gap: 8px;
+  padding: 6px 6px;
   border: 0 !important;
   background: transparent !important;
   text-align: left;
   border-radius: 8px;
+}
+.rowCheck {
+  width: 14px;
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: #60a5fa;
+  text-align: center;
 }
 .rowInfo {
   display: flex;
@@ -1581,11 +1520,15 @@ dialog select:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rowMeta { font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowMeta {
+  font-size: 11.5px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
 .displayRowActions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   flex: none;
 }
 .rowIconBtn {
@@ -1597,14 +1540,14 @@ dialog select:hover {
   align-items: center;
   justify-content: center;
   border: 0 !important;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent !important;
   color: var(--faint) !important;
+  font-size: 14px;
   line-height: 1;
   text-decoration: none !important;
   cursor: pointer;
 }
-.rowIconBtn svg { display: block; flex: none; }
 #stage.cursor-embedded {
   cursor: none !important;
 }
@@ -1624,7 +1567,18 @@ dialog select:hover {
   background: rgba(239, 68, 68, 0.18) !important;
   color: #f87171 !important;
 }
-.addVirtualRow { width: 100%; min-width: 0; margin-top: 6px; padding: 7px 9px; text-align: left; border: 1px dashed rgba(255, 255, 255, 0.14) !important; border-radius: 9px; background: transparent !important; color: var(--faint) !important; font-size: 13px; font-weight: 530; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.addVirtualRow {
+  width: 100%;
+  margin-top: 6px;
+  padding: 7px 10px;
+  text-align: left;
+  border: 1px dashed rgba(255, 255, 255, 0.14) !important;
+  border-radius: 9px;
+  background: transparent !important;
+  color: var(--faint) !important;
+  font-size: 13px;
+  font-weight: 530;
+}
 .addVirtualRow:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.06) !important;
   border-color: rgba(255, 255, 255, 0.24) !important;
@@ -1632,7 +1586,6 @@ dialog select:hover {
 }
 .segmented {
   display: inline-flex;
-  flex: none;
   padding: 2px;
   gap: 2px;
   border-radius: 9px;
@@ -1643,10 +1596,7 @@ dialog select:hover {
   border: 0;
   background: transparent;
   padding: 5px 10px;
-  font-size: 12.5px;
-  font-weight: 530;
-  line-height: 1.2;
-  white-space: nowrap;
+  font-size: 13px;
   border-radius: 7px;
   color: var(--faint);
 }
@@ -1665,12 +1615,6 @@ dialog select:hover {
   padding: 7px 0;
   gap: 12px;
 }
-.field > span { font-size: 13.5px; font-weight: 500; color: rgba(244, 244, 245, 0.9); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.controlsSection, .displayMode { display: flex; flex-direction: column; gap: 8px; }
-.controlsSection .field { padding: 0 4px 0 10px; min-height: 32px; }
-.controlsSection .segmented { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(52px, 1fr); }
-.controlsSection .segmented button { text-align: center; }
-.controlsSection .sub { margin: 0; }
 #panelContent .sub {
   margin: 8px 0 4px;
 }
@@ -1701,9 +1645,21 @@ dialog select:hover {
   border: 0;
   background: transparent;
 }
-.modeActions { display: flex; gap: 8px; margin-top: 2px; }
-.modeActions:not(:has(> :not([hidden]))) { display: none; }
-.matchAction { flex: 1; min-width: 0; padding: 7px 12px; font-size: 13px; font-weight: 540; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 9px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.13); color: #f4f4f5; }
+.modeActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.matchAction {
+  flex: 1;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 540;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  color: #f4f4f5;
+}
 .matchAction:disabled {
   opacity: 0.55;
   color: var(--faint);
@@ -1739,7 +1695,7 @@ dialog select:hover {
   gap: 5px;
   padding: 4px 9px;
   border-radius: 7px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   background: var(--surface-2, rgba(128, 128, 128, 0.12));
   color: var(--ink);
   font-size: 12px;
@@ -1753,7 +1709,7 @@ dialog select:hover {
 .wolSection {
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 .wolTitle {
   font-size: 11px;
@@ -1773,7 +1729,7 @@ dialog select:hover {
   gap: 10px;
   padding: 6px 8px;
   border-radius: 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   background: var(--surface-2, rgba(128, 128, 128, 0.08));
 }
 .wolInfo {
@@ -1797,7 +1753,7 @@ dialog select:hover {
   flex: none;
   padding: 4px 10px;
   border-radius: 7px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   background: var(--surface-2, rgba(128, 128, 128, 0.14));
   color: var(--ink);
   font-size: 12px;
@@ -1826,10 +1782,9 @@ body:not(.touch-mode) .touch-only {
     max-width: calc(100% - 16px);
   }
   #toolbar button {
-    height: 40px;
     min-width: 40px;
     min-height: 40px;
-    padding: 0 10px;
+    padding: 8px 10px;
     justify-content: center;
   }
   #toolbar button .btnLabel {
@@ -1842,8 +1797,6 @@ body:not(.touch-mode) .touch-only {
   #toolbar #qualityButton .icon {
     display: none;
   }
-  #toolbar .disp-item { padding: 0 10px; }
-  #toolbar .disp-more, #toolbar #pinBarButton, #toolbar #updateButton { width: 40px; min-width: 40px; padding: 0; }
   #revealBar {
     top: max(8px, env(safe-area-inset-top));
     width: 84px;
@@ -1920,10 +1873,6 @@ body:not(.touch-mode) .touch-only {
     min-height: 38px;
   }
 }
-@media (max-width: 639px) {
-  #toolbar.has-quick-displays #displaySwitcher { display: none; }
-  #toolbar.has-quick-displays #displayButton { display: inline-flex; }
-}
 #keyBar {
   position: fixed;
   z-index: 6;
@@ -1989,6 +1938,13 @@ body:not(.touch-mode) .touch-only {
 #keyBar .keyBarArrows button:active {
   background: rgba(255, 255, 255, 0.16);
 }
+#keyBar .keyBarSep {
+  width: 1px;
+  height: 18px;
+  flex: none;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 0 2px;
+}
 body.touch-mode #full,
 body.touch-mode #toolbar .divider {
   display: none;
@@ -1996,7 +1952,7 @@ body.touch-mode #toolbar .divider {
 body.touch-mode #toolbar .touch-only:not([hidden]) {
   display: inline-flex;
 }
-body.touch-mode #viewer:has(#mouseDock:not([hidden]):not(.dock-hidden)) #transferStack {
+body.touch-mode #viewer:has(#mouseDock:not([hidden])) #transferStack {
   left: 50%;
   right: auto;
   align-items: center;

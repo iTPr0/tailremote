@@ -4,17 +4,6 @@ import Foundation
 import XCTest
 @testable import TailRemote
 
-extension AppUpdater {
-    @discardableResult
-    func checkForUpdates(manual: Bool, showAlerts: Bool = true) async -> String? {
-        await withCheckedContinuation { cont in
-            self.checkForUpdates(manual: manual, showAlerts: showAlerts) { err in
-                cont.resume(returning: err)
-            }
-        }
-    }
-}
-
 final class Locked<Value>: @unchecked Sendable {
     private let lock = NSLock()
     private var storage: Value

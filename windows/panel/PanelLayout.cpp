@@ -445,12 +445,11 @@ void render(bool forceLayout) {
     }
 
     auto share = model.directEnabled ? currentDirectShareUrl() : L"";
-    auto qrUrl = model.directEnabled ? currentDirectQrUrl() : L"";
-    if (directQrText != qrUrl) {
-        directQrText = qrUrl;
+    if (directQrText != share) {
+        directQrText = share;
         directQr.reset();
-        if (!qrUrl.empty())
-            directQr = QrCode::encodeText(utf8(qrUrl).c_str());
+        if (!share.empty())
+            directQr = QrCode::encodeText(utf8(share).c_str());
         invalidateControl(DirQrBtn);
     }
 
@@ -458,7 +457,7 @@ void render(bool forceLayout) {
     showIfChanged(DirectSubtitle, showDirect);
     showIfChanged(DirToggle, showDirect);
     showIfChanged(DirCopyAiBtn, showDirect && hasDirectErr);
-    showIfChanged(DirPortPill, showDirect);
+    showIfChanged(DirPortPill, showExpanded);
     showIfChanged(DirAddrCombo, showExpanded && !model.directAddresses.empty());
     showIfChanged(NoInterface, showExpanded && model.directAddresses.empty());
     showIfChanged(DirCopyBtn, showExpanded);

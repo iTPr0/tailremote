@@ -72,11 +72,11 @@ struct HostResponse: Sendable {
     }
 
     @inline(never)
-    static func error(_ message: String, status: Int, code: String? = nil, authRequired: Bool = false, extraHeaders: [String: String] = [:]) -> Self {
+    static func error(_ message: String, status: Int, code: String? = nil, authRequired: Bool = false) -> Self {
         var fields: [String: Any] = ["error": message]
         if let code { fields["code"] = code }
         if authRequired { fields["authRequired"] = true }
-        return Self(status: status, type: "application/json", body: (try? JSONSerialization.data(withJSONObject: fields)) ?? Data(), extraHeaders: extraHeaders)
+        return Self(status: status, type: "application/json", body: (try? JSONSerialization.data(withJSONObject: fields)) ?? Data())
     }
 }
 
@@ -96,7 +96,22 @@ actor HostHTTPServer {
     private var directConfig = DirectNetworkConfig()
     private var directGeneration: UInt64 = 0
     private var authFailures: [String: [Date]] = [:]
-    private var globalAuthFailures: [Date] = []
+    private var accessPassword = ""
+    private var accessToken = ""
+    private var accessFailures: [String: [Date]] = [:]
+    private var accessApprovalEnabled = false
+    private var approvedAccessPeers: Set<String> = []
+    private var pendingAccessApprovals: [String: (ip: String, created: Date)] = [:]
+    private var deniedAccessUntil: [String: Date] = [:]
+    private var accessPassUntil: [String: Date] = [:]
+    private var accessConnectPass: [String: Date] = [:]
+    /// Called on the actor when a new remote device requests access approval.
+    /// Arguments: (requestID, peerIP).
+    private var accessApprovalHandler: (@Sendable (String, String) -> Void)?
+
+    func setAccessApprovalHandler(_ handler: (@Sendable (String, String) -> Void)?) {
+        accessApprovalHandler = handler
+    }
 
     private let webRoot: URL
     private let handler: Handler
@@ -161,6 +176,14 @@ actor HostHTTPServer {
     }
 
     func setRemoteURL(_ url: URL?) { remoteOrigin = url?.absoluteString }
+
+    /// Updates the optional remote-viewer access password. Pass an empty
+    /// password to disable protection.
+    func setAccessAuth(password: String, token: String) {
+        accessPassword = password
+        accessToken = password.isEmpty ? "" : token
+        if password.isEmpty { accessFailures.removeAll() }
+    }
     func waitUntilListening() async throws { try await listener.waitUntilListening() }
 
     var listeningPort: UInt16? {
@@ -186,7 +209,7 @@ actor HostHTTPServer {
 
         if !config.enabled {
             directConfig = config
-            clearAllAuthFailures()
+            authFailures.removeAll()
             await stopDirect()
             return
         }
@@ -202,7 +225,7 @@ actor HostHTTPServer {
         let needsRestart = !listenerAlive || directConfig.port != config.port
         guard needsRestart else {
             directConfig = config
-            clearAllAuthFailures()
+            authFailures.removeAll()
             return
         }
 
@@ -234,7 +257,7 @@ actor HostHTTPServer {
         directListener = newServer
         directTask = newTask
         directConfig = config
-        clearAllAuthFailures()
+        authFailures.removeAll()
 
         if let oldServer {
             await oldServer.stop()
@@ -271,6 +294,24 @@ actor HostHTTPServer {
 
         let clientIP = headers["x-forwarded-for"]?.split(separator: ",").last?
             .trimmingCharacters(in: .whitespaces)
+
+        // Optional access password for remote (Tailscale Serve) viewers.
+        // Local panel requests and static assets stay open; /api/* requires
+        // the tr_access cookie issued by POST /api/auth.
+        if !local, !accessPassword.isEmpty {
+            if request.method == "POST", request.path == "/api/auth" {
+                guard originMatches(headers["origin"], expected: origin) else {
+                    return .error("Open this action from TailRemote.", status: 403)
+                }
+                return await handleAccessAuth(request, peerIP: clientIP ?? request.clientIP)
+            }
+            let authed = isAccessAuthenticated(request)
+            if request.path.hasPrefix("/api/"), !authed {
+                return .error("Authentication required.", status: 401, authRequired: true)
+            }
+            return await response(to: request, local: local, direct: false, origin: origin, clientIP: clientIP, hostHeader: host, inlineStatus: authed)
+        }
+
         return await response(to: request, local: local, direct: false, origin: origin, clientIP: clientIP, hostHeader: host)
     }
 
@@ -291,51 +332,15 @@ actor HostHTTPServer {
         let origin = "http://" + host
         let peerIP = request.clientIP
 
-        // Short QR/link bootstrap: GET /T/<token> or /t/<token> sets HttpOnly cookie and redirects to /.
-        if request.method == "GET",
-           (request.path.hasPrefix("/T/") || request.path.hasPrefix("/t/")) {
-            let pathToken = String(request.path.dropFirst(3))
-            if !pathToken.isEmpty && !pathToken.contains("/") {
-                if let retryAfter = rateLimitRetryAfter(peerIP) {
-                    return rateLimitedResponse(retryAfter: retryAfter)
-                }
-                let matchedToken = directConfig.token
-                if DirectNetworkConfig.tokenMatches(pathToken, expected: matchedToken) {
-                    clearAuthFailures(peerIP)
-                    return HostResponse(
-                        status: 302,
-                        headers: [
-                            "location": "/",
-                            "cache-control": "no-store",
-                            "referrer-policy": "no-referrer",
-                            "set-cookie": makeDirectCookie(token: matchedToken),
-                            "x-frame-options": "DENY",
-                            "x-content-type-options": "nosniff"
-                        ]
-                    )
-                }
-                recordAuthFailure(peerIP)
-                return HostResponse(
-                    status: 302,
-                    headers: [
-                        "location": "/",
-                        "cache-control": "no-store",
-                        "x-frame-options": "DENY",
-                        "x-content-type-options": "nosniff"
-                    ]
-                )
-            }
-        }
-
         // One-click QR / link bootstrap: GET /?token=<secret> sets HttpOnly cookie and strips token from URL.
         if request.method == "GET" && !request.path.hasPrefix("/api/"),
            let queryToken = request.query["token"], !queryToken.isEmpty {
-            if let retryAfter = rateLimitRetryAfter(peerIP) {
-                return rateLimitedResponse(retryAfter: retryAfter)
+            if isRateLimited(peerIP) {
+                return .error("Too many failed attempts. Try again in a minute.", status: 429, authRequired: true)
             }
             let matchedToken = directConfig.token
-            if DirectNetworkConfig.tokenMatches(queryToken, expected: matchedToken) {
-                clearAuthFailures(peerIP)
+            if DirectNetworkConfig.constantTimeEqual(queryToken, matchedToken) {
+                authFailures[peerIP] = nil
                 let base = await response(to: request, local: false, direct: true, origin: origin, clientIP: peerIP, hostHeader: host, inlineStatus: true)
                 return makeBootstrapResponse(base: base, path: request.path, token: matchedToken)
             }
@@ -350,35 +355,12 @@ actor HostHTTPServer {
             return await handleDirectAuth(request, peerIP: peerIP)
         }
 
-        var authenticated = false
-        var clearStaleCookie = false
-        if let cookieValue = extractDirectCookie(request) {
-            if let retryAfter = rateLimitRetryAfter(peerIP) {
-                return rateLimitedResponse(retryAfter: retryAfter)
-            }
-            if !directConfig.token.isEmpty && DirectNetworkConfig.constantTimeEqual(cookieValue, directConfig.token) {
-                authenticated = true
-            } else {
-                recordAuthFailure(peerIP)
-                if let retryAfter = rateLimitRetryAfter(peerIP) {
-                    return rateLimitedResponse(retryAfter: retryAfter, clearCookie: true)
-                }
-                clearStaleCookie = true
-            }
-        }
+        let authenticated = isDirectAuthenticated(request)
         if request.path.hasPrefix("/api/"), !authenticated {
-            var extra: [String: String] = [:]
-            if clearStaleCookie { extra["Set-Cookie"] = makeClearDirectCookie() }
-            return .error("Authentication required.", status: 401, authRequired: true, extraHeaders: extra)
+            return .error("Authentication required.", status: 401, authRequired: true)
         }
 
-        let resp = await response(to: request, local: false, direct: true, origin: origin, clientIP: peerIP, hostHeader: host, inlineStatus: authenticated)
-        if clearStaleCookie {
-            var respHeaders = resp.headers
-            respHeaders["set-cookie"] = makeClearDirectCookie()
-            return HostResponse(status: resp.status, headers: respHeaders, body: resp.body, file: resp.file)
-        }
-        return resp
+        return await response(to: request, local: false, direct: true, origin: origin, clientIP: peerIP, hostHeader: host, inlineStatus: authenticated)
     }
 
     private func makeBootstrapResponse(base: HostResponse, path: String, token: String) -> HostResponse {
@@ -405,33 +387,15 @@ actor HostHTTPServer {
         )
     }
 
-    private func rateLimitRetryAfter(_ peerIP: String) -> Int? {
+    private func isRateLimited(_ peerIP: String) -> Bool {
         let now = Date()
-        let recentPeer = (authFailures[peerIP] ?? []).filter { now.timeIntervalSince($0) < Self.authWindowSeconds }
-        authFailures[peerIP] = recentPeer.isEmpty ? nil : recentPeer
-        globalAuthFailures = globalAuthFailures.filter { now.timeIntervalSince($0) < Self.authWindowSeconds }
-
-        var oldest: Date?
-        if recentPeer.count >= Self.authMaxFailures, let first = recentPeer.first {
-            oldest = first
+        let recent = (authFailures[peerIP] ?? []).filter { now.timeIntervalSince($0) < Self.authWindowSeconds }
+        if recent.count >= Self.authMaxFailures {
+            authFailures[peerIP] = recent
+            return true
         }
-        if globalAuthFailures.count >= Self.authMaxFailures, let first = globalAuthFailures.first {
-            oldest = oldest.map { min($0, first) } ?? first
-        }
-        guard let oldest else { return nil }
-        let remaining = Int(ceil(Self.authWindowSeconds - now.timeIntervalSince(oldest)))
-        return max(1, min(Int(Self.authWindowSeconds), remaining))
-    }
-
-    private func rateLimitedResponse(retryAfter: Int, clearCookie: Bool = false) -> HostResponse {
-        var extra = ["Retry-After": String(retryAfter)]
-        if clearCookie { extra["Set-Cookie"] = makeClearDirectCookie() }
-        return .error(
-            "Too many failed attempts. Try again in a minute.",
-            status: 429,
-            authRequired: true,
-            extraHeaders: extra
-        )
+        authFailures[peerIP] = recent.isEmpty ? nil : recent
+        return false
     }
 
     private func recordAuthFailure(_ peerIP: String) {
@@ -439,23 +403,11 @@ actor HostHTTPServer {
         var recent = (authFailures[peerIP] ?? []).filter { now.timeIntervalSince($0) < Self.authWindowSeconds }
         recent.append(now)
         authFailures[peerIP] = recent
-        globalAuthFailures = globalAuthFailures.filter { now.timeIntervalSince($0) < Self.authWindowSeconds }
-        globalAuthFailures.append(now)
-    }
-
-    private func clearAuthFailures(_ peerIP: String) {
-        authFailures[peerIP] = nil
-        globalAuthFailures.removeAll()
-    }
-
-    private func clearAllAuthFailures() {
-        authFailures.removeAll()
-        globalAuthFailures.removeAll()
     }
 
     private func handleDirectAuth(_ request: HTTPRequest, peerIP: String) async -> HostResponse {
-        if let retryAfter = rateLimitRetryAfter(peerIP) {
-            return rateLimitedResponse(retryAfter: retryAfter)
+        if isRateLimited(peerIP) {
+            return .error("Too many failed attempts. Try again in a minute.", status: 429, authRequired: true)
         }
         let body: Data
         do {
@@ -475,15 +427,15 @@ actor HostHTTPServer {
         guard let dict = try? JSONObject.decode(body), let token = dict["token"] as? String else {
             return .error("Enter the passcode to connect.", status: 400, authRequired: true)
         }
-        if let retryAfter = rateLimitRetryAfter(peerIP) {
-            return rateLimitedResponse(retryAfter: retryAfter)
+        if isRateLimited(peerIP) {
+            return .error("Too many failed attempts. Try again in a minute.", status: 429, authRequired: true)
         }
         let candidate = token.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard DirectNetworkConfig.tokenMatches(candidate, expected: directConfig.token) else {
+        guard DirectNetworkConfig.constantTimeEqual(candidate, directConfig.token) else {
             recordAuthFailure(peerIP)
             return .error("Incorrect passcode.", status: 401, authRequired: true)
         }
-        clearAuthFailures(peerIP)
+        authFailures[peerIP] = nil
         do {
             return try .json(["ok": true], status: 200, extraHeaders: [
                 "Set-Cookie": makeDirectCookie(token: directConfig.token)
@@ -493,29 +445,212 @@ actor HostHTTPServer {
         }
     }
 
-    private func extractDirectCookie(_ request: HTTPRequest) -> String? {
-        guard let cookieHeader = request.headers["cookie"] else { return nil }
+    private func isAccessRateLimited(_ peerIP: String) -> Bool {
+        let now = Date()
+        let recent = (accessFailures[peerIP] ?? []).filter { now.timeIntervalSince($0) < Self.authWindowSeconds }
+        if recent.count >= Self.authMaxFailures {
+            accessFailures[peerIP] = recent
+            return true
+        }
+        accessFailures[peerIP] = recent.isEmpty ? nil : recent
+        return false
+    }
+
+    private func recordAccessFailure(_ peerIP: String) {
+        let now = Date()
+        var recent = (accessFailures[peerIP] ?? []).filter { now.timeIntervalSince($0) < Self.authWindowSeconds }
+        recent.append(now)
+        accessFailures[peerIP] = recent
+    }
+
+    private func handleAccessAuth(_ request: HTTPRequest, peerIP: String) async -> HostResponse {
+        if isAccessRateLimited(peerIP) {
+            return .error("Too many failed attempts. Try again in a minute.", status: 429, authRequired: true)
+        }
+        let body: Data
+        do {
+            body = try await request.readBodyData(maxBytes: 4096)
+        } catch HTTPBodyError.payloadTooLarge {
+            return .error("Request body too large.", status: 413, authRequired: true)
+        } catch {
+            return .error("Enter the access password to connect.", status: 400, authRequired: true)
+        }
+        guard let dict = try? JSONObject.decode(body), let token = dict["token"] as? String else {
+            return .error("Enter the access password to connect.", status: 400, authRequired: true)
+        }
+        if isAccessRateLimited(peerIP) {
+            return .error("Too many failed attempts. Try again in a minute.", status: 429, authRequired: true)
+        }
+        let candidate = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard DirectNetworkConfig.constantTimeEqual(candidate, accessPassword) else {
+            recordAccessFailure(peerIP)
+            return .error("Incorrect access password.", status: 401, authRequired: true)
+        }
+        accessFailures[peerIP] = nil
+        accessConnectPass[peerIP] = Date().addingTimeInterval(1)
+        do {
+            return try .json(["ok": true], status: 200, extraHeaders: [
+                "Set-Cookie": "\(AccessAuthConfig.cookieName)=\(accessToken); HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=2592000"
+            ])
+        } catch {
+            return .error(error.localizedDescription, status: 500)
+        }
+    }
+
+    private func isAccessAuthenticated(_ request: HTTPRequest) -> Bool {
+        guard !accessToken.isEmpty,
+              let cookieHeader = request.headers["cookie"] else { return false }
+        for part in cookieHeader.split(separator: ";") {
+            let trimmed = part.trimmingCharacters(in: .whitespaces)
+            guard let eq = trimmed.firstIndex(of: "=") else { continue }
+            if trimmed[..<eq] == AccessAuthConfig.cookieName {
+                return DirectNetworkConfig.constantTimeEqual(String(trimmed[trimmed.index(after: eq)...]), accessToken)
+            }
+        }
+        return false
+    }
+
+    private func isDirectAuthenticated(_ request: HTTPRequest) -> Bool {
+        guard !directConfig.token.isEmpty,
+              let cookieHeader = request.headers["cookie"] else { return false }
         for part in cookieHeader.split(separator: ";") {
             let trimmed = part.trimmingCharacters(in: .whitespaces)
             guard let eq = trimmed.firstIndex(of: "=") else { continue }
             if trimmed[..<eq] == Self.directCookieName {
-                return String(trimmed[trimmed.index(after: eq)...])
+                return DirectNetworkConfig.constantTimeEqual(String(trimmed[trimmed.index(after: eq)...]), directConfig.token)
             }
         }
-        return nil
+        return false
     }
 
     private func makeDirectCookie(token: String) -> String {
         "\(Self.directCookieName)=\(token); HttpOnly; SameSite=Lax; Path=/"
     }
 
-    private func makeClearDirectCookie() -> String {
-        "\(Self.directCookieName)=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"
-    }
-
     private func originMatches(_ actual: String?, expected: String) -> Bool {
         guard let actual else { return false }
         return actual.lowercased() == expected.lowercased()
+    }
+
+    // MARK: - Access Approval
+
+    private static let approvalPendingWindow: TimeInterval = 120
+    private static let approvalPassWindow: TimeInterval = 20
+
+    func setAccessApproval(enabled: Bool, peers: [String] = []) {
+        accessApprovalEnabled = enabled
+        approvedAccessPeers = Set(peers)
+    }
+
+    func accessApprovalStatusPayload() -> [String: Any] {
+        pruneAccessApprovals(now: Date())
+        var payload: [String: Any] = ["accessApproval": accessApprovalEnabled]
+        if !pendingAccessApprovals.isEmpty {
+            payload["accessRequests"] = pendingAccessApprovals
+                .map { ["id": $0.key, "ip": $0.value.ip] }
+                .sorted { $0["ip"] ?? "" < $1["ip"] ?? "" }
+        }
+        return payload
+    }
+
+    @discardableResult
+    func approveAccessRequest(id: String) throws -> Bool {
+        guard let request = pendingAccessApprovals.removeValue(forKey: id) else { return false }
+        deniedAccessUntil[request.ip] = nil
+        accessPassUntil[request.ip] = Date().addingTimeInterval(Self.approvalPassWindow)
+        accessConnectPass[request.ip] = Date().addingTimeInterval(Self.approvalPassWindow)
+        approvedAccessPeers.insert(request.ip)
+        try SettingsStore.addApprovedPeer(request.ip)
+        return true
+    }
+
+    @discardableResult
+    func denyAccessRequest(id: String) -> Bool {
+        guard let request = pendingAccessApprovals.removeValue(forKey: id) else { return false }
+        deniedAccessUntil[request.ip] = Date().addingTimeInterval(Self.approvalPendingWindow)
+        accessPassUntil[request.ip] = nil
+        return true
+    }
+
+    private func pruneAccessApprovals(now: Date) {
+        pendingAccessApprovals = pendingAccessApprovals.filter {
+            now.timeIntervalSince($0.value.created) < Self.approvalPendingWindow
+        }
+        deniedAccessUntil = deniedAccessUntil.filter { now < $0.value }
+        accessPassUntil = accessPassUntil.filter { now < $0.value }
+    }
+
+    /// Returns a response when the offer must be blocked, nil when it may proceed.
+    private func accessConnectPassValid(ip: String, now: Date) -> Bool {
+        accessConnectPass = accessConnectPass.filter { now < $0.value }
+        guard let until = accessConnectPass[ip] else { return false }
+        return now < until
+    }
+
+    private func accessApprovalGate(ip: String) -> HostResponse? {
+        guard accessApprovalEnabled, !ip.isEmpty else { return nil }
+        let now = Date()
+        pruneAccessApprovals(now: now)
+        if let until = accessPassUntil[ip], now < until { return nil }
+        if let existing = pendingAccessApprovals.first(where: { $0.value.ip == ip }) {
+            return approvalJSON(["approvalPending": true, "requestId": existing.key], status: 202)
+        }
+        if let until = deniedAccessUntil[ip], now < until {
+            return approvalJSON(["approvalDenied": true, "error": "Access denied by the host."], status: 403)
+        }
+        let id = UUID().uuidString
+        pendingAccessApprovals[id] = (ip: ip, created: now)
+        accessApprovalHandler?(id, ip)
+        return approvalJSON(["approvalPending": true, "requestId": id], status: 202)
+    }
+
+    private func approvalJSON(_ fields: [String: Any], status: Int) -> HostResponse {
+        (try? .json(fields, status: status)) ?? .error("Internal error.", status: 500)
+    }
+
+    private func handleAccessApprovalDecision(_ request: HTTPRequest, approve: Bool, local: Bool) async -> HostResponse {
+        guard local else { return .error("Local access required.", status: 403) }
+        let body: Data
+        do {
+            body = try await request.readBodyData(maxBytes: 4096)
+        } catch {
+            return .error("Invalid JSON body.", status: 400)
+        }
+        guard let dict = try? JSONObject.decode(body), let id = dict["id"] as? String else {
+            return .error("Invalid JSON body.", status: 400)
+        }
+        if approve {
+            do {
+                if try approveAccessRequest(id: id) {
+                    return (try? .json(["ok": true])) ?? .error("Internal error.", status: 500)
+                }
+            } catch {
+                return .error(error.localizedDescription, status: 500)
+            }
+        } else if !denyAccessRequest(id: id) {
+            return .error("Access request not found or already handled.", status: 404)
+        } else {
+            return (try? .json(["ok": true])) ?? .error("Internal error.", status: 500)
+        }
+        return .error("Access request not found or already handled.", status: 404)
+    }
+
+    private func handleAccessApprovalToggle(_ request: HTTPRequest, local: Bool) async -> HostResponse {
+        guard local else { return .error("Local access required.", status: 403) }
+        guard request.method == "POST" else { return .error("Method not supported.", status: 405) }
+        let body: Data
+        do {
+            body = try await request.readBodyData(maxBytes: 4096)
+        } catch {
+            return .error("Invalid JSON body.", status: 400)
+        }
+        guard let dict = try? JSONObject.decode(body),
+              let enabled = JSONObject.bool(dict, "enabled") else {
+            return .error("Invalid JSON body.", status: 400)
+        }
+        SettingsStore.saveAccessApproval(enabled)
+        setAccessApproval(enabled: enabled, peers: SettingsStore.loadApprovedPeers())
+        return (try? .json(["ok": true, "accessApproval": enabled])) ?? .error("Internal error.", status: 500)
     }
 
     // MARK: - Shared File & API Handlers
@@ -663,6 +798,26 @@ actor HostHTTPServer {
         if request.path.hasPrefix("/api/") {
             if request.method != "GET" && !originMatches(request.headers["origin"], expected: origin) {
                 return .error("Open this action from TailRemote.", status: 403)
+            }
+            if request.path == "/api/access/approve" {
+                return await handleAccessApprovalDecision(request, approve: true, local: local)
+            }
+            if request.path == "/api/access/deny" {
+                return await handleAccessApprovalDecision(request, approve: false, local: local)
+            }
+            if request.path == "/api/access/approval" {
+                return await handleAccessApprovalToggle(request, local: local)
+            }
+            if request.path == "/api/offer", request.method == "POST", !local, !direct {
+                let ip = clientIP ?? ""
+                let hasPassword = !accessPassword.isEmpty
+                let passwordOk = hasPassword && accessConnectPassValid(ip: ip, now: Date())
+                if !passwordOk {
+                    if let gated = accessApprovalGate(ip: ip) { return gated }
+                    if hasPassword {
+                        return .error("Authentication required.", status: 401, authRequired: true)
+                    }
+                }
             }
             // JSON can encode each clipboard byte as a six-byte Unicode escape.
             let maxBytes = request.path == "/api/clipboard" ? (12 * 1024 * 1024 + 4096) : (512 * 1024)

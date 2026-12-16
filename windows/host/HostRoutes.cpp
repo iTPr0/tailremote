@@ -170,6 +170,7 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, const bool& test,
                           std::mutex& mutex, Tailnet& net, Rtc& rtc, Transfer& transfer,
                           updater::RemoteManager& updaterMgr,
                           SessionMap& sessions, DirectConfig& directCfg,
+                          const AccessAuthConfig& accessCfg, AccessApprovalState* approvals,
                           std::string& directError, std::string& lastSessionError,
                           uint64_t& lastSessionErrorAtMs, bool& restorePending,
                           std::optional<std::chrono::steady_clock::time_point>& idleSince) {
@@ -202,7 +203,7 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, const bool& test,
         }
         reply(res, doc);
     });
-    auto buildStatusDoc = [&, isDirect](const Req& r) {
+    auto buildStatusDoc = [&, isDirect, approvals](const Req& r) {
         auto doc = MutJsonDoc::object();
         auto payload = doc.root();
         const bool hostLocal = !isDirect && local(r);
@@ -218,7 +219,19 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, const bool& test,
         if (rtc.hevcSupported()) codecs.push("H265");
         codecs.push("H264");
         payload.set("sameDevice", hostLocal && !test)
-               .set("localSettings", hostLocal);
+               .set("localSettings", hostLocal)
+               .set("accessPasswordSet", !accessCfg.password.empty())
+               .set("accessApproval", accessCfg.approval);
+        if (hostLocal && approvals) {
+            auto reqs = accessPendingRequests(*approvals);
+            if (!reqs.empty()) {
+                auto arr = payload.addArr("accessRequests");
+                for (const auto& p : reqs) {
+                    auto row = arr.pushObj();
+                    row.set("id", p.id).set("ip", p.ip);
+                }
+            }
+        }
         auto screens = payload.addArr("displays");
         for (auto& d : outputs) {
             auto row = screens.pushObj();
@@ -230,15 +243,13 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, const bool& test,
                .set("refreshRate", d.refreshRate).set("primary", d.primary).set("isVirtual", false)
                .set("gpu", d.gpu).set("hdr", d.hdr);
         }
-        const auto vddState = vdd::queryDriverState();
         payload.set("connections", static_cast<uint64_t>(sessions.size()))
                .set("networkError", net.error)
                .set("launchAtLogin", launchAtLogin())
                .set("remoteUnlock", serviceInstalled())
                .set("displayModes", physicalModes)
                .set("virtualDisplays", physicalModes)
-               .set("virtualDisplayDriverInstalled", vddState != vdd::DriverState::NotInstalled)
-               .set("virtualDisplayDriverDisabled", vddState == vdd::DriverState::Disabled);
+               .set("virtualDisplayDriverInstalled", vdd::isDriverInstalled());
         auto sessArr = payload.addArr("sessions");
         for (const auto& [sid, active] : sessions) {
             auto d = active.session->diagnostics();
@@ -628,7 +639,8 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, const bool& test,
     srv.Get("/api/displays/{id}/modes",displayModeRoute);
     srv.Post("/api/displays/{id}/mode",displayModeRoute);
     registerSessionRoutes(srv, isDirect, test, local, available, mutex, net, rtc, transfer,
-                          sessions, directCfg, lastSessionError, lastSessionErrorAtMs, idleSince);
+                          sessions, directCfg, accessCfg, approvals,
+                          lastSessionError, lastSessionErrorAtMs, idleSince);
     srv.Get("/icon-180.png", [web](const Req&, Res& res){
         if (res.file(fs::join(web, L"icon-180.png"), "image/png")) return;
         auto png = cachedAppleTouchIconPng();
@@ -641,9 +653,10 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, const bool& test,
         if (isDirect) {
             std::string tok;
             { std::lock_guard lock(mutex); tok = directCfg.token; }
-            auto sc = res.headers.find("Set-Cookie");
-            bool bootstrapped = (sc != res.headers.end() && sc->second.find("Max-Age=0") == std::string::npos);
-            allowInline = bootstrapped || isDirectCookieValid(r, tok);
+            allowInline = res.headers.contains("Set-Cookie") || isDirectCookieValid(r, tok);
+        } else {
+            std::lock_guard lock(mutex);
+            allowInline = local(r) || accessCfg.password.empty() || isAccessCookieValid(r, accessCfg.token);
         }
         if (allowInline && r.method == "GET") {
             std::string html = readSmallFile(fs::join(web, L"index.html"));

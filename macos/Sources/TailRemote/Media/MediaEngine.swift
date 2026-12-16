@@ -154,7 +154,7 @@ final class MediaEngine {
             if let framesEncoded = snap.framesEncoded { summary["framesEncoded"] = framesEncoded }
             if let fps = snap.fps { summary["fps"] = fps }
             if !session.direct, let viewerID = session.viewer?.ID,
-               let path = TSAccess.connectionPath(for: viewerID, fallback: session.viewer?.networkPath) {
+               let path = await TSAccess.connectionPath(for: viewerID) {
                 summary["networkPath"] = path
             }
             summaries.append(summary)
@@ -177,6 +177,13 @@ final class MediaEngine {
         for id in ids { close(sessionID: id) }
     }
 
+    /// Ends every non-Direct (Tailscale Serve) viewer session.
+    func endRemoteViewers() {
+        var ids: [String] = []
+        for (id, session) in sessions where !session.direct { ids.append(id) }
+        for id in ids { close(sessionID: id) }
+    }
+
     func endViewers(address: String?) {
         guard let address else { return }
         for (id, session) in sessions where session.viewer?.TailscaleIPs?.contains(address) == true {
@@ -191,9 +198,13 @@ final class MediaEngine {
         let transport = try backend.makeSession()
         let capture = MediaCapture(transport: transport)
         #if !TAILREMOTE_RELEASE_APP
-        if trace, FrameTrace.directory != nil {
+        var eventLogPath: String?
+        if trace, let directory = FrameTrace.directory {
             capture.trace = FrameTrace(file: id + ".capture.csv", columns: "ptsMs,callbackMs,returnedMs,status,displayMs")
+            eventLogPath = directory.appendingPathComponent(id + ".rtc").path
         }
+        #else
+        let eventLogPath: String? = nil
         #endif
         let session = ActiveSession(
             transport: transport,
@@ -213,11 +224,7 @@ final class MediaEngine {
         do {
             // The opposite host can see this reservation before either side starts capture.
             if let viewer {
-                try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-                    PeerDiscovery.checkControlDirection(viewer, switchDirection: switchDirection) { err in
-                        if let err { cont.resume(throwing: err) } else { cont.resume() }
-                    }
-                }
+                try await PeerDiscovery.checkControlDirection(viewer, switchDirection: switchDirection)
             }
             guard sessions[id] != nil else { throw MediaError("Session closed.") }
 
@@ -238,6 +245,7 @@ final class MediaEngine {
                 audio: audio,
                 hostIPs: hostIPs,
                 direct: direct,
+                traceEventLogPath: eventLogPath,
                 fixedBenchmarkBitrateBps: fixedRateBps
             )
             let result = try await transport.negotiateOffer(options) { limits in
@@ -323,7 +331,7 @@ final class MediaEngine {
         var result = await session.transport.stats(includeExtended: includeExtended)
         guard sessions[sessionID] === session else { return nil }
         if !session.direct, let viewerID = session.viewer?.ID,
-           let path = TSAccess.connectionPath(for: viewerID, fallback: session.viewer?.networkPath) {
+           let path = await TSAccess.connectionPath(for: viewerID) {
             result["networkPath"] = path
         }
         #if !TAILREMOTE_RELEASE_APP

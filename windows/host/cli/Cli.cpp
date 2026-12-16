@@ -1,5 +1,7 @@
 #include "Cli.h"
 #include "CliInternal.h"
+#include "AccessAuth.h"
+#include "SettingsStore.h"
 #include "DirectNetwork.h"
 #include "Tailnet.h"
 #include "WakeOnLAN.h"
@@ -103,6 +105,10 @@ void printHelp() {
         "  tailremote direct on [--port N]    Enable Direct Network (LAN / VPN) listener\n"
         "  tailremote direct off              Disable Direct Network listener\n"
         "  tailremote direct rotate-token     Generate a new Direct Network passcode\n"
+        "  tailremote password [set <pwd>|clear]\n"
+        "                                     Require a password for remote viewers\n"
+        "  tailremote approval [on|off|status|devices]\n"
+        "                                     Require host approval for each remote connection\n"
         "  tailremote display add [--width W] [--height H] [--hidpi]\n"
         "                                     Create or resize the virtual display\n"
         "  tailremote display remove          Remove the virtual display\n"
@@ -286,6 +292,127 @@ int runDirect(const std::vector<std::string>& args) {
     return 0;
 }
 
+int runPassword(const std::vector<std::string>& args) {
+    auto printStatus = [&]() -> int {
+        auto status = fetchStatus();
+        if (status) {
+            const bool set = status->root().boolean("accessPasswordSet", false);
+            std::fprintf(stdout, "Access password: %s\n", set ? "set" : "not set");
+        } else {
+            const bool set = !loadAccessAuth().password.empty();
+            std::fprintf(stdout, "Access password: %s (host not running)\n",
+                         set ? "set" : "not set");
+        }
+        std::fflush(stdout);
+        return 0;
+    };
+    if (args.size() < 3 || (args[2] != "set" && args[2] != "clear" && args[2] != "status")) {
+        printStatus();
+        std::fprintf(stdout, "Usage: tailremote password set <password> | clear\n");
+        std::fflush(stdout);
+        return 0;
+    }
+    const std::string& action = args[2];
+    if (action == "status") {
+        return printStatus();
+    }
+    std::string raw;
+    if (action == "set") {
+        if (args.size() < 4) return fail("Usage: tailremote password set <password>");
+        for (size_t i = 3; i < args.size(); ++i) {
+            if (i > 3) raw.push_back(' ');
+            raw += args[i];
+        }
+    }
+    std::string pwd, normErr;
+    if (!normalizeAccessPassword(raw, &pwd, &normErr)) return fail(normErr);
+
+    auto payloadDoc = MutJsonDoc::object();
+    payloadDoc.root().set("accessPassword", pwd);
+    auto res = localApi(L"POST", L"/api/settings", payloadDoc.dump(), 10000);
+    if (res.status == 0) {
+        if (!isHostNotRunningError(res.winHttpError)) {
+            return fail(res.winHttpError == ERROR_WINHTTP_TIMEOUT
+                            ? "Timed out waiting for TailRemote host to update access settings."
+                            : ("Could not communicate with TailRemote host (WinHTTP error " +
+                               std::to_string(res.winHttpError) + ")."));
+        }
+        std::string saveErr;
+        if (!saveAccessAuth(pwd, &saveErr)) {
+            return fail(saveErr.empty() ? "Could not save access password." : saveErr);
+        }
+        std::fprintf(stdout, "Access password: %s (takes effect on next `tailremote start`)\n",
+                     pwd.empty() ? "cleared" : "set");
+        std::fflush(stdout);
+        return 0;
+    }
+    auto parsed = JsonDoc::parse(res.body);
+    if (res.status != 200 || !parsed.isObject()) {
+        std::string err = parsed.isObject() ? parsed.root().str("error") : "";
+        return fail(err.empty() ? "Could not update access password." : err);
+    }
+    const bool set = parsed.root().boolean("accessPasswordSet", !pwd.empty());
+    std::fprintf(stdout, "Access password: %s\n", set ? "set" : "cleared");
+    std::fflush(stdout);
+    return 0;
+}
+
+int runApproval(const std::vector<std::string>& args) {
+    const std::string action = args.size() > 2 ? args[2] : "status";
+    if (action == "status" || action == "devices") {
+        auto cfg = loadAccessAuth();
+        auto status = fetchStatus();
+        const bool enabled = status ? status->root().boolean("accessApproval", cfg.approval)
+                                    : cfg.approval;
+        std::fprintf(stdout, "Access approval: %s\n", enabled ? "on" : "off");
+        if (action == "devices") {
+            auto peers = loadApprovedPeers();
+            if (peers.empty()) {
+                std::fprintf(stdout, "Approved devices: none\n");
+            } else {
+                std::fprintf(stdout, "Approved devices:\n");
+                for (const auto& p : peers) std::fprintf(stdout, "  - %s\n", p.c_str());
+            }
+        }
+        std::fflush(stdout);
+        return 0;
+    }
+    if (action != "on" && action != "off") {
+        return fail("Usage: tailremote approval [on|off|status|devices]");
+    }
+    const bool enable = action == "on";
+    auto payloadDoc = MutJsonDoc::object();
+    payloadDoc.root().set("accessApproval", enable);
+    auto res = localApi(L"POST", L"/api/settings", payloadDoc.dump(), 10000);
+    if (res.status == 0) {
+        if (!isHostNotRunningError(res.winHttpError)) {
+            return fail(res.winHttpError == ERROR_WINHTTP_TIMEOUT
+                            ? "Timed out waiting for TailRemote host to update access settings."
+                            : ("Could not communicate with TailRemote host (WinHTTP error " +
+                               std::to_string(res.winHttpError) + ")."));
+        }
+        std::string saveErr;
+        if (!settings::update([&](MutJsonVal root) {
+                if (enable) root.set("accessApproval", true);
+                else root.erase("accessApproval");
+            }, &saveErr)) {
+            return fail(saveErr.empty() ? "Could not save access approval setting." : saveErr);
+        }
+        std::fprintf(stdout, "Access approval: %s (takes effect on next `tailremote start`)\n",
+                     enable ? "on" : "off");
+        std::fflush(stdout);
+        return 0;
+    }
+    auto parsed = JsonDoc::parse(res.body);
+    if (res.status != 200 || !parsed.isObject()) {
+        std::string err = parsed.isObject() ? parsed.root().str("error") : "";
+        return fail(err.empty() ? "Could not update access approval setting." : err);
+    }
+    std::fprintf(stdout, "Access approval: %s\n", enable ? "on" : "off");
+    std::fflush(stdout);
+    return 0;
+}
+
 int runDisplay(const std::vector<std::string>& args) {
     if (args.size() < 3) {
         return fail("Usage: tailremote display <add|remove> [--width W] [--height H] [--hidpi]");
@@ -447,6 +574,7 @@ bool isCliCommand(const std::vector<std::string>& args) {
     const auto& cmd = args[1];
     return cmd == "start" || cmd == "stop" || cmd == "url" || cmd == "status" ||
            cmd == "update" || cmd == "direct" || cmd == "display" || cmd == "wake" ||
+           cmd == "password" || cmd == "approval" ||
            cmd == "help" || cmd == "--help" || cmd == "-h";
 }
 
@@ -468,6 +596,8 @@ int runCli(const std::vector<std::string>& args, bool attachConsole) {
     if (cmd == "status") return cli::runStatus();
     if (cmd == "update") return runUpdate();
     if (cmd == "direct") return runDirect(args);
+    if (cmd == "password") return runPassword(args);
+    if (cmd == "approval") return runApproval(args);
     if (cmd == "display") return runDisplay(args);
     if (cmd == "wake") return runWake(args);
     printHelp();

@@ -100,7 +100,9 @@ final class MainWindowController: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         if !uiTestMode { startPolling() }
         if shouldRefresh && !uiTestMode {
-            model.refreshPeers()
+            Task { [weak self] in
+                await self?.model.refreshPeers()
+            }
         }
     }
 
@@ -122,7 +124,9 @@ final class MainWindowController: NSObject {
             return
         }
         model.refreshViewingPeers()
-        model.refreshPeers()
+        Task { [weak self] in
+            await self?.model.refreshPeers()
+        }
     }
 
     @objc private func windowWillStartLiveResize(_ notification: Notification) {
@@ -176,11 +180,11 @@ final class MainWindowController: NSObject {
     private func startPolling() {
         pollTimer?.invalidate()
         pollTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.model.refreshLocal() }
+            Task { @MainActor in self?.model.refreshLocal() }
         }
         peerTimer?.invalidate()
         peerTimer = Timer.scheduledTimer(withTimeInterval: 8.0, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.model.refreshPeers(background: true) }
+            Task { @MainActor in await self?.model.refreshPeers(background: true) }
         }
     }
 }

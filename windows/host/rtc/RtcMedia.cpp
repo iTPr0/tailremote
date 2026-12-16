@@ -113,16 +113,6 @@ VideoPipeline::VideoPipeline(Display display,
                 if (!hasPending) refreshDisplay();
             }
 
-            SoftwareBridgeRecoveryState bridgeRecovery{};
-            auto applyBridgeRecoveryPolicy = [&](Desktop& d) {
-                if (bridgeRecovery.probedPid != 0 && d.isSoftwareCapture()) {
-                    recordSoftwareBridgeRecoveryFailure(bridgeRecovery);
-                }
-                d.setSoftwareBridgeRecoveryPolicy(
-                    softwareBridgeProbeIntervalMs(bridgeRecovery),
-                    softwareBridgeSuppressedPid(bridgeRecovery));
-            };
-
             while (!stop.stop_requested()) {
                 bool recreateRequested = false;
                 bool switchRequested = false;
@@ -146,7 +136,7 @@ VideoPipeline::VideoPipeline(Display display,
                 std::vector<std::string> failed;
                 int openedFps = 0;
                 int appliedBitrate = 0;
-                bool encoderForCpuInput = false;
+                bool encoderIsSoftware = false;
 
                 if (pendingSwitch) {
                     const int initFps = std::max(1, stats->captureFps.load(std::memory_order_relaxed));
@@ -158,8 +148,8 @@ VideoPipeline::VideoPipeline(Display display,
                         encoder = desktop->texture()
                             ? selectEncoder(desktop->texture(), pendingSwitch->vendor, codec,
                                             initFps, initRate, implementation, failed, &switchErr, h264Profile)
-                            : selectNv12Encoder(desktop->width(), desktop->height(), codec,
-                                                initFps, initRate, implementation, failed, &switchErr, h264Profile);
+                            : selectSoftwareEncoder(desktop->width(), desktop->height(), codec,
+                                                    initFps, initRate, implementation, failed, &switchErr, h264Profile);
                     }
                     if (!desktop || !encoder) {
                         if (!desktop && checkThreadInputDesktop().mismatch) {
@@ -185,7 +175,7 @@ VideoPipeline::VideoPipeline(Display display,
                     }
                     openedFps = initFps;
                     appliedBitrate = initRate;
-                    encoderForCpuInput = (desktop->texture() == nullptr);
+                    encoderIsSoftware = (desktop->texture() == nullptr);
                     {
                         std::lock_guard lk(switchMutex_);
                         if (cancelledSeq_ >= pendingSeq) {
@@ -208,7 +198,6 @@ VideoPipeline::VideoPipeline(Display display,
                         stats->error.clear();
                     }
                     if (onBoundsChanged) onBoundsChanged(currentDisplay.bounds);
-                    resetSoftwareBridgeRecovery(bridgeRecovery);
                     switchCv_.notify_all();
                 } else {
                     const int initFps = std::max(1, stats->captureFps.load(std::memory_order_relaxed));
@@ -216,8 +205,6 @@ VideoPipeline::VideoPipeline(Display display,
                     desktop = Desktop::create(currentDisplay, &iterErr, targetSize.width, targetSize.height);
                     if (!desktop) {
                         iterFailed = true;
-                    } else {
-                        applyBridgeRecoveryPolicy(*desktop);
                     }
                 }
 
@@ -255,7 +242,6 @@ VideoPipeline::VideoPipeline(Display display,
                         const int fps = std::max(1, stats->captureFps.load(std::memory_order_relaxed));
                         const auto desiredSize = targetSizeFor(currentDisplay, fps);
                         if (desiredSize.width != desktop->width() || desiredSize.height != desktop->height()) {
-                            resetSoftwareBridgeRecovery(bridgeRecovery);
                             recreateRequested = true;
                             break;
                         }
@@ -278,9 +264,6 @@ VideoPipeline::VideoPipeline(Display display,
                         }
                         auto res = desktop->captureFrame(waitMs, stats->showCursor.load(std::memory_order_relaxed), &iterErr);
                         const auto now = std::chrono::steady_clock::now();
-                        if (bridgeRecovery.probedPid != 0 && desktop->isSoftwareCapture()) {
-                            applyBridgeRecoveryPolicy(*desktop);
-                        }
                         const char* captureMode = desktop->captureMode();
                         if (captureMode != lastCaptureMode) {
                             lastCaptureMode = captureMode;
@@ -306,19 +289,11 @@ VideoPipeline::VideoPipeline(Display display,
                             break;
                         }
                         if (res == CaptureResult::Recreate) {
-                            if (const uint32_t pid = desktop->probedBridgePid(); pid != 0) {
-                                beginSoftwareBridgeRecovery(bridgeRecovery, pid);
-                            } else {
-                                resetSoftwareBridgeRecovery(bridgeRecovery);
-                            }
                             recreateRequested = true;
                             break;
                         }
                         const bool changed = (res == CaptureResult::Frame);
                         if (changed) {
-                            if (!desktop->isSoftwareCapture()) {
-                                resetSoftwareBridgeRecovery(bridgeRecovery);
-                            }
                             consecutiveErrors = 0;
                             consecutiveDesktopSwitches = 0;
                             settleRemaining = 6;
@@ -330,7 +305,7 @@ VideoPipeline::VideoPipeline(Display display,
                         if (valid && (changed || kfPending || now - lastSent >= stillInterval())) {
                             const int rate = std::max(300000, targetBitrate_.load(std::memory_order_relaxed));
                             bool key = stats->forceKeyFrame.exchange(false, std::memory_order_acq_rel);
-                            if (encoder && (fps > openedFps || fps * 2 < openedFps || encoderForCpuInput != desktop->isSoftwareCapture())) {
+                            if (encoder && (fps > openedFps || fps * 2 < openedFps || encoderIsSoftware != desktop->isSoftwareCapture())) {
                                 encoder.reset();
                                 failed.clear();
                             }
@@ -341,14 +316,14 @@ VideoPipeline::VideoPipeline(Display display,
                                 encoder = desktop->texture()
                                     ? selectEncoder(desktop->texture(), currentDisplay.vendor, codec,
                                                     fps, rate, implementation, failed, &encErr, h264Profile)
-                                    : selectNv12Encoder(desktop->width(), desktop->height(), codec,
-                                                        fps, rate, implementation, failed, &encErr, h264Profile);
+                                    : selectSoftwareEncoder(desktop->width(), desktop->height(), codec,
+                                                            fps, rate, implementation, failed, &encErr, h264Profile);
                                 if (!encoder) {
                                     encOk = false;
                                 } else {
                                     openedFps = fps;
                                     appliedBitrate = rate;
-                                    encoderForCpuInput = (desktop->texture() == nullptr);
+                                    encoderIsSoftware = (desktop->texture() == nullptr);
                                     key = true;
                                     std::lock_guard lock(stats->mutex);
                                     stats->backend = implementation;

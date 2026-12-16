@@ -1,17 +1,23 @@
 #include <winsock2.h>
 #include "Host.h"
 #include "HostInternal.h"
+#include "AccessAuth.h"
 #include "DisplayModes.h"
 #include "Firewall.h"
+#include "I18n.h"
 #include "Service.h"
 #include "VirtualDisplay.h"
 #include "WinFs.h"
 #include <algorithm>
 #include <charconv>
+#include <deque>
 #include <objbase.h>
 #include <roapi.h>
 #include <thread>
 #include <vector>
+
+extern "C" int WINAPI MessageBoxTimeoutW(HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption,
+                                         UINT uType, WORD wLanguage, DWORD dwMilliseconds);
 
 namespace tv {
 namespace host_detail {
@@ -50,6 +56,60 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     std::mutex directServerMutex;
     Tailnet net;
     DirectConfig directCfg = test ? DirectConfig{} : loadDirectConfig();
+    AccessAuthConfig accessCfg = test ? AccessAuthConfig{} : loadAccessAuth();
+    AccessApprovalState accessApprovals;
+    std::mutex approvalPromptMu;
+    std::deque<AccessApprovalRequest> approvalPromptQueue;
+    bool approvalPromptActive = false;
+    auto runApprovalPrompts = [&]() {
+        for (;;) {
+            AccessApprovalRequest req;
+            {
+                std::lock_guard lock(approvalPromptMu);
+                const auto now = std::chrono::steady_clock::now();
+                while (!approvalPromptQueue.empty() &&
+                       now - approvalPromptQueue.front().created > std::chrono::seconds(120)) {
+                    approvalPromptQueue.pop_front();
+                }
+                if (approvalPromptQueue.empty()) {
+                    approvalPromptActive = false;
+                    return;
+                }
+                req = approvalPromptQueue.front();
+                approvalPromptQueue.pop_front();
+            }
+            auto lang = resolvedLanguage();
+            auto body = i18n::format(
+                i18n::tr(lang, i18n::Key::ApprovalRequestBodyFmt),
+                L"{ip}", i18n::toWide(req.ip));
+            int choice = MessageBoxTimeoutW(nullptr, body.c_str(),
+                                            i18n::tr(lang, i18n::Key::ApprovalRequestTitle).c_str(),
+                                            MB_YESNOCANCEL | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST,
+                                            0, 60000);
+            if (choice == IDYES) {
+                std::string err;
+                accessApproveRequest(req.id, accessApprovals, &err);
+            } else if (choice == IDNO) {
+                accessDenyRequest(req.id, accessApprovals);
+            } else if (accessRequestIsPending(req.id, accessApprovals)) {
+                std::lock_guard lock(approvalPromptMu);
+                approvalPromptQueue.push_back(req);
+            }
+        }
+    };
+    accessApprovals.onRequest = [&](const AccessApprovalRequest& req) {
+        if (HWND trayWnd = FindWindowW(L"TailRemoteHost", nullptr)) {
+            UINT notifyMsg = RegisterWindowMessageW(L"TailRemoteApprovalRequest");
+            if (notifyMsg) PostMessageW(trayWnd, notifyMsg, 0, 0);
+        }
+        {
+            std::lock_guard lock(approvalPromptMu);
+            approvalPromptQueue.push_back(req);
+            if (approvalPromptActive) return;
+            approvalPromptActive = true;
+        }
+        std::thread(runApprovalPrompts).detach();
+    };
     if (!test && directCfg.enabled && directCfg.token.empty()) {
         directCfg.token = generateDirectToken();
         if (!directCfg.token.empty()) saveDirectConfig(directCfg);
@@ -62,6 +122,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     std::unique_ptr<http::Server> directServer;
     std::thread directThread;
     AuthFailures authFailures;
+    AuthFailures accessAuthFailures;
     Rtc rtc;
     Transfer transfer(options ? options->transferDirectory : std::wstring{});
     SessionMap sessions;
@@ -127,7 +188,12 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     std::optional<Clock::time_point> idleSince;
     bool restorePending=physicalModes;
     const std::function<bool(const Req&)> local = [&](const Req& r){ return r.get_header_value("Host") == localHost && !r.has_header("X-Forwarded-For"); };
-    registerTailnetAuth(server, test, port, local, mutex, net);
+    const std::function<std::pair<std::string, std::string>()> accessAuth = [&]() {
+        std::lock_guard lock(mutex);
+        return std::make_pair(accessCfg.password, accessCfg.token);
+    };
+    registerTailnetAuth(server, test, port, local, mutex, net, accessAuthFailures, accessAuth);
+    host_detail::registerAccessAuthRoute(server, mutex, accessAuthFailures, accessAuth, &accessApprovals);
     updater::RemoteManager updaterMgr;
     updaterMgr.setOnStateChanged([&](const updater::RemoteSnapshot& snap) {
         if (quitting) return;
@@ -146,7 +212,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     auto registerCommonRoutes = [&](http::Server& srv, bool isDirect) {
         host_detail::registerCommonRoutes(srv, isDirect, test, physicalModes, web, local, available,
                                           mutex, net, rtc, transfer, updaterMgr, sessions, directCfg,
-                                          directError, lastSessionError, lastSessionErrorAtMs,
+                                          accessCfg, &accessApprovals, directError, lastSessionError, lastSessionErrorAtMs,
                                           restorePending, idleSince);
     };
 
@@ -171,7 +237,6 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             std::lock_guard lock(mutex);
             directCfg = next;
             directError.clear();
-            authFailures.clear();
             return true;
         }
         if (directServer && boundDirectPort == next.port) {
@@ -180,7 +245,6 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             std::lock_guard lock(mutex);
             directCfg = next;
             directError.clear();
-            authFailures.clear();
             return true;
         }
 
@@ -218,7 +282,6 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             std::lock_guard lock(mutex);
             directCfg = next;
             directError.clear();
-            authFailures.clear();
         }
         directServer = std::move(srv);
         boundDirectPort = next.port;
@@ -336,6 +399,51 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
         std::string saveErr;
         if (!saveSettings(body, &saveErr)) {
             return replyError(res, saveErr.empty() ? "Could not save settings" : saveErr, 400);
+        }
+        std::string prevAccessPassword;
+        {
+            std::lock_guard lock(mutex);
+            prevAccessPassword = accessCfg.password;
+        }
+        auto nextAccess = loadAccessAuth();
+        bool accessChanged = false;
+        {
+            std::lock_guard lock(mutex);
+            accessChanged = nextAccess.password != accessCfg.password;
+            accessCfg = nextAccess;
+        }
+        if (accessChanged) {
+            std::vector<std::shared_ptr<Session>> revoked;
+            {
+                std::lock_guard lock(mutex);
+                for (auto it = sessions.begin(); it != sessions.end(); ) {
+                    revoked.push_back(std::move(it->second.session));
+                    it = sessions.erase(it);
+                }
+            }
+        }
+        auto outDoc = MutJsonDoc::object();
+        outDoc.root().set("ok", true).set("accessPasswordSet", !nextAccess.password.empty());
+        reply(res, outDoc);
+    });
+    server.Post("/api/access/approve", [&](const Req& r,Res& res){
+        if (!local(r) || test) return replyError(res, "Local access required", 403);
+        auto bodyDoc = parseBody(r.body);
+        if (!bodyDoc) return replyError(res, "Invalid JSON body", 400);
+        std::string err;
+        if (!accessApproveRequest(bodyDoc.root().str("id"), accessApprovals, &err)) {
+            return replyError(res, err.empty() ? "Could not approve access request" : err, 404);
+        }
+        auto outDoc = MutJsonDoc::object();
+        outDoc.root().set("ok", true);
+        reply(res, outDoc);
+    });
+    server.Post("/api/access/deny", [&](const Req& r,Res& res){
+        if (!local(r) || test) return replyError(res, "Local access required", 403);
+        auto bodyDoc = parseBody(r.body);
+        if (!bodyDoc) return replyError(res, "Invalid JSON body", 400);
+        if (!accessDenyRequest(bodyDoc.root().str("id"), accessApprovals)) {
+            return replyError(res, "Access request not found or already handled", 404);
         }
         auto outDoc = MutJsonDoc::object();
         outDoc.root().set("ok", true);
@@ -494,7 +602,10 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                     for (const auto& s : targets) s->sendMessage(*event);
                 }
             }
-            if (ticks % 100 == 0) expireAuthFailures(mutex, authFailures);
+            if (ticks % 100 == 0) {
+                expireAuthFailures(mutex, authFailures);
+                expireAuthFailures(mutex, accessAuthFailures);
+            }
             bool online = false;
             {
                 std::lock_guard lock(mutex);

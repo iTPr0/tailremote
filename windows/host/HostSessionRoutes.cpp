@@ -66,6 +66,7 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, const bool& test,
                            const std::function<std::vector<Display>()>& available,
                            std::mutex& mutex, Tailnet& net, Rtc& rtc, Transfer& transfer,
                            SessionMap& sessions, DirectConfig& directCfg,
+                           const AccessAuthConfig& accessCfg, AccessApprovalState* approvals,
                            std::string& lastSessionError, uint64_t& lastSessionErrorAtMs,
                            std::optional<std::chrono::steady_clock::time_point>& idleSince) {
     auto ownerOf = [isDirect](const Req& r) { return isDirect ? directPeerIP(r) : peerIP(r); };
@@ -98,8 +99,9 @@ void registerSessionRoutes(http::Server& srv, bool isDirect, const bool& test,
     };
     srv.Get("/api/control-state", control);
     srv.Post("/api/control-state", control);
-    srv.Post("/api/offer", [&, isDirect, ownerOf](const Req& r, Res& res){
+    srv.Post("/api/offer", [&, isDirect, ownerOf, approvals](const Req& r, Res& res){
         if (!isDirect && !test && local(r)) return replyError(res, "Open TailRemote from another tailnet device", 403);
+        if (approvals && !accessApprovalGate(r, ownerOf(r), isDirect, local, accessCfg, *approvals, res)) return;
         if (!test) wakeDisplay();
         auto offerDoc = parseBody(r.body);
         if (!offerDoc) return replyError(res, "Invalid JSON body", 400);

@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { api, bypassAuthOnce } from './api.js';
 import { getLanguage, t } from './i18n.js';
 import { formatNetworkPath } from './panels.js';
 
@@ -116,24 +116,6 @@ export function createWeakNetworkDetector({ warmupTicks = 5, requiredStreak = 4 
   };
 }
 
-export function resolveSlowConnectActions({
-  ice = 'new',
-  pkts = 0,
-  decoded = 0,
-  codecMime = '',
-  codecPref = 'auto',
-  dataSaver = false,
-  canH264 = true,
-} = {}) {
-  const iceReady = ice === 'connected' || ice === 'completed';
-  const decodeStalled = iceReady && pkts > 0 && decoded === 0;
-  const alreadyH264 = codecPref === 'H264' || /h264/i.test(codecMime || '');
-  return {
-    showDataSaver: !dataSaver,
-    showFallbackH264: Boolean(decodeStalled && canH264 && !alreadyH264),
-  };
-}
-
 export let hostUpdating = false;
 export let completedUpdateVersion = null;
 export let receiveHostUpdate;
@@ -160,7 +142,6 @@ export function initOverlay({
   getRtcStats,
   refreshRtcStats,
   recordRtcStats,
-  readInboundVideoDiag,
   clearConnectOverlay,
   reveal,
   load,
@@ -429,7 +410,6 @@ export function initOverlay({
     ];
     if (prefs) statusParts.push(`codec=${prefs.codec}, fps=${prefs.fps}, mode=${prefs.dataSaver ? 'dataSaver' : 'auto'}`);
     if (host?.networkPath) statusParts.push(`path=${host.networkPath}`);
-    if (host?.virtualDisplayDriverDisabled) statusParts.push('vdd=disabled');
     if (rtcStats) statusParts.push(rtcStats);
     const status = redactToken(statusParts.join(', '));
     if (isZh) {
@@ -450,7 +430,6 @@ export function initOverlay({
     $('switchDirection').hidden = true;
     $('keepDirection').hidden = true;
     $('addVirtualButton').hidden = true;
-    $('dataSaverButton').hidden = true;
     $('fallbackH264Button').hidden = true;
     $('reconnect').hidden = !failed;
     const copyBtn = $('copyForAI');
@@ -475,7 +454,6 @@ export function initOverlay({
     clearInterval(slowConnectPoll);
     slowConnectTimer = null;
     slowConnectPoll = null;
-    $('dataSaverButton').hidden = true;
     $('fallbackH264Button').hidden = true;
   };
 
@@ -487,37 +465,34 @@ export function initOverlay({
         return;
       }
       const ice = session.pc.iceConnectionState || 'new';
-      const diag = await readInboundVideoDiag?.(session.pc);
-      const pkts = diag?.packetsReceived || 0;
-      const decoded = diag?.framesDecoded || 0;
-      const codecMime = diag?.codec || '';
+      let pkts = 0;
+      let decoded = 0;
+      try {
+        const report = await session.pc.getStats();
+        recordRtcStats?.(report, session.pc);
+        for (const s of report.values()) {
+          if (s.type === 'inbound-rtp' && s.kind === 'video') {
+            pkts = s.packetsReceived || 0;
+            decoded = s.framesDecoded || 0;
+            break;
+          }
+        }
+      } catch {}
       if (hostUpdating || getCurrent() !== session || $('connection').hidden || $('connection').classList.contains('failed')) return;
       const sub = $('connectionSub');
       if (ice !== 'connected' && ice !== 'completed') {
-        sub.textContent = t('conn.diagIce');
+        sub.textContent = t('conn.diagIce', { state: ice });
       } else if (pkts === 0) {
         sub.textContent = t('conn.diagNoVideo');
       } else {
-        sub.textContent = t('conn.diagDecode');
+        sub.textContent = t('conn.diagDecode', { pkts, decoded });
       }
       sub.hidden = false;
       const host = getHost();
       const prefs = getPrefs();
       const hostCodecs = Array.isArray(host?.codecs) ? host.codecs : [];
       const canH264 = hostCodecs.length === 0 || hostCodecs.includes('H264');
-      const actions = prefs
-        ? resolveSlowConnectActions({
-            ice,
-            pkts,
-            decoded,
-            codecMime,
-            codecPref: prefs.codec,
-            dataSaver: prefs.dataSaver,
-            canH264,
-          })
-        : { showDataSaver: false, showFallbackH264: false };
-      $('dataSaverButton').hidden = !actions.showDataSaver;
-      $('fallbackH264Button').hidden = !actions.showFallbackH264;
+      $('fallbackH264Button').hidden = !(prefs && canH264 && (prefs.codec !== 'H264' || !prefs.dataSaver));
     };
     slowConnectTimer = setTimeout(() => {
       slowConnectTimer = null;
@@ -533,6 +508,8 @@ export function initOverlay({
     $('authError').textContent = message;
     $('authError').hidden = !message;
     $('authSubmit').disabled = false;
+    const requestAccess = $('requestAccessBtn');
+    if (requestAccess) requestAccess.hidden = !getHost()?.accessApproval;
     setTimeout(() => $('authToken').focus(), 0);
   };
 
@@ -554,6 +531,15 @@ export function initOverlay({
     stage.style.cursor = '';
     setTouchCursorShape('default');
   };
+
+  const requestAccessBtn = $('requestAccessBtn');
+  if (requestAccessBtn) {
+    requestAccessBtn.onclick = () => {
+      bypassAuthOnce();
+      $('authForm').hidden = true;
+      load();
+    };
+  }
 
   $('authForm').onsubmit = async (event) => {
     event.preventDefault();

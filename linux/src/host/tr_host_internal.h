@@ -2,7 +2,6 @@
 
 #include "tr_host.h"
 #include "tr_capture_fit.h"
-#include "tr_update.h"
 #include "tr_audio.h"
 #include "tr_capture.h"
 #include "tr_encoder.h"
@@ -10,6 +9,7 @@
 #include "tr_input.h"
 #include "tr_json.h"
 #include "tr_omarchy.h"
+#include "tr_settings.h"
 #include "tr_tailscale.h"
 #include "transfer/tr_transfer.h"
 #include "tailrtc.h"
@@ -21,6 +21,8 @@
 #define TR_MAX_SESSIONS              8
 #define TR_MAX_DISPLAYS              16
 #define TR_MAX_AUTH_TRACK            64
+#define TR_MAX_ACCESS_PENDING        8
+#define TR_MAX_ACCESS_DENIED         16
 
 typedef struct {
     bool active;
@@ -85,6 +87,20 @@ struct tr_host {
     char hostname[128];
     const char *device_type;
     char direct_token[65];
+    char access_password[TR_ACCESS_PASSWORD_MAX + 1];
+    char access_token[65];
+    bool access_approval;
+    char access_peers[TR_ACCESS_MAX_PEERS][TR_ACCESS_PEER_MAX];
+    int access_peer_count;
+    char access_pending_id[TR_MAX_ACCESS_PENDING][TR_ACCESS_ID_MAX];
+    char access_pending_ip[TR_MAX_ACCESS_PENDING][TR_ACCESS_IP_MAX];
+    uint64_t access_pending_since[TR_MAX_ACCESS_PENDING];
+    char access_denied_ip[TR_MAX_ACCESS_DENIED][TR_ACCESS_IP_MAX];
+    uint64_t access_denied_until[TR_MAX_ACCESS_DENIED];
+    char access_pass_ip[TR_MAX_ACCESS_DENIED][TR_ACCESS_IP_MAX];
+    uint64_t access_pass_until[TR_MAX_ACCESS_DENIED];
+    char access_authpass_ip[TR_MAX_ACCESS_DENIED][TR_ACCESS_IP_MAX];
+    uint64_t access_authpass_until[TR_MAX_ACCESS_DENIED];
     char url[320];
     char headless_name[64];
     bool dynamic_headless;
@@ -103,8 +119,6 @@ struct tr_host {
     tr_ts_status_t ts;
     tr_omarchy_theme_t omarchy;
     tr_sleep_inhibit_t sleep_inhibit;
-    tr_update_info_t update;
-    char notified_update_version[64];
 
     pthread_mutex_t mu;
     pthread_mutex_t direct_ctrl_mu;
@@ -116,8 +130,6 @@ struct tr_host {
     pending_offer_t pending_offers_list[TR_MAX_SESSIONS];
     tr_session_t *sessions[TR_MAX_SESSIONS];
     auth_fail_entry_t auth_fails[TR_MAX_AUTH_TRACK];
-    uint64_t global_auth_fails[8];
-    int global_auth_fail_count;
     char last_session_error[256];
 
     pthread_t reaper_thread;
@@ -125,17 +137,11 @@ struct tr_host {
     pthread_mutex_t reaper_mu;
     pthread_cond_t reaper_cv;
     bool reaper_stop;
-    atomic_bool update_stop;
 };
 
 /* tr_host.c */
 uint64_t tr_host_now_ms(void);
 void tr_host_generate_random_hex(char *out, size_t nbytes);
-int tr_host_generate_direct_token(char *out, size_t cap);
-bool tr_host_is_short_direct_token(const char *token);
-bool tr_host_direct_token_matches(const char *candidate, const char *expected);
-void tr_host_format_direct_share_url(const char *ip, uint16_t port, const char *token,
-                                     char *out, size_t cap);
 void tr_host_refresh_idle_inhibit_locked(tr_host_t *host);
 bool tr_host_detach_session_locked(tr_host_t *host, tr_session_t *s);
 void tr_host_wake_reaper(tr_host_t *host);
@@ -183,3 +189,4 @@ void tr_host_handle_displays(tr_host_t *host, tailhttp_conn_t *conn, const tailh
 void tr_host_handle_drop_target(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp_req_t *req);
 void tr_host_handle_clipboard(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp_req_t *req);
 void tr_host_handle_upload(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp_req_t *req);
+void tr_host_handle_download(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp_req_t *req);

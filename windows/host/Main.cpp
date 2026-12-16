@@ -36,6 +36,8 @@ UINT taskbarCreatedMsg = 0;
 std::mutex startupWarningMutex;
 std::wstring startupWarningText;
 
+UINT approvalNotifyMsg = 0;
+
 struct TrayUpdateState {
     std::string state;
     std::string available;
@@ -242,6 +244,16 @@ LRESULT CALLBACK messages(HWND window, UINT msg, WPARAM w, LPARAM l) {
         Shell_NotifyIconW(NIM_ADD, &icon);
         return 0;
     }
+    if (approvalNotifyMsg && msg == approvalNotifyMsg) {
+        auto lang = tv::resolvedLanguage();
+        NOTIFYICONDATAW ni = icon;
+        ni.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_INFO;
+        ni.dwInfoFlags = NIIF_INFO;
+        wcsncpy_s(ni.szInfoTitle, tv::i18n::tr(lang, tv::i18n::Key::ApprovalRequestTitle).c_str(), _TRUNCATE);
+        wcsncpy_s(ni.szInfo, tv::i18n::tr(lang, tv::i18n::Key::ApprovalNotifyBody).c_str(), _TRUNCATE);
+        Shell_NotifyIconW(NIM_MODIFY, &ni);
+        return 0;
+    }
     if (msg == msgStartupWarning) {
         std::wstring text;
         {
@@ -369,6 +381,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR args, int show) {
     tv::ensureDefaultLaunchAtLogin();
 
     taskbarCreatedMsg = RegisterWindowMessageW(L"TaskbarCreated");
+    approvalNotifyMsg = RegisterWindowMessageW(L"TailRemoteApprovalRequest");
     WNDCLASSW wc{};
     wc.lpfnWndProc = messages; wc.hInstance = instance; wc.lpszClassName = L"TailRemoteHost";
     RegisterClassW(&wc);
