@@ -16,7 +16,6 @@ namespace {
 
 constexpr int kLangCount = 9;
 constexpr size_t kKeyCount = static_cast<size_t>(Key::Count);
-constexpr size_t kLocalizedCount = static_cast<size_t>(Key::DirectStatusNoInterface);
 
 constexpr std::array<const char*, kLangCount> kLangCodes = {
     "en", "zh-Hans", "zh-Hant", "ja", "ko", "de", "fr", "es", "pt"
@@ -242,7 +241,23 @@ constexpr char kZhHansBlob[] =
     "刚刚\0"
     "{n} 分钟前\0"
     "{n} 小时前\0"
-    "{n} 天前\0";
+    "{n} 天前\0"
+    "Enabled, but no active network connection was found.\0"
+    "Could not load devices. Press F5 to try again.\0"
+    "The clipboard is busy. Please try again.\0"
+    "Could not open the default browser.\0"
+    "Could not update launch at login. Check the host and try again.\0"
+    "Could not enable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Could not disable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Update Check Failed\0"
+    "Could not check for updates: {error}\0"
+    "Virtual Display Error\0"
+    "Could not set up virtual display: {error}\0"
+    "Direct network couldn’t start on this port.\0"
+    "Tailscale connection hit an unexpected issue.\0"
+    "访问请求\0"
+    "{ip} 正在请求访问此电脑。\n批准此设备？\0"
+    "有设备正在请求访问。请打开 TailRemote 批准或拒绝。\0";
 
 constexpr char kZhHantBlob[] =
     "TailRemote\0"
@@ -330,7 +345,23 @@ constexpr char kZhHantBlob[] =
     "剛剛\0"
     "{n} 分鐘前\0"
     "{n} 小時前\0"
-    "{n} 天前\0";
+    "{n} 天前\0"
+    "Enabled, but no active network connection was found.\0"
+    "Could not load devices. Press F5 to try again.\0"
+    "The clipboard is busy. Please try again.\0"
+    "Could not open the default browser.\0"
+    "Could not update launch at login. Check the host and try again.\0"
+    "Could not enable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Could not disable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Update Check Failed\0"
+    "Could not check for updates: {error}\0"
+    "Virtual Display Error\0"
+    "Could not set up virtual display: {error}\0"
+    "Direct network couldn’t start on this port.\0"
+    "Tailscale connection hit an unexpected issue.\0"
+    "存取請求\0"
+    "{ip} 正在要求存取此電腦。\n核准此裝置？\0"
+    "有裝置正在要求存取。請開啟 TailRemote 核准或拒絕。\0";
 
 constexpr char kJaBlob[] =
     "TailRemote\0"
@@ -418,7 +449,23 @@ constexpr char kJaBlob[] =
     "たった今\0"
     "{n}分前\0"
     "{n}時間前\0"
-    "{n}日前\0";
+    "{n}日前\0"
+    "Enabled, but no active network connection was found.\0"
+    "Could not load devices. Press F5 to try again.\0"
+    "The clipboard is busy. Please try again.\0"
+    "Could not open the default browser.\0"
+    "Could not update launch at login. Check the host and try again.\0"
+    "Could not enable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Could not disable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Update Check Failed\0"
+    "Could not check for updates: {error}\0"
+    "Virtual Display Error\0"
+    "Could not set up virtual display: {error}\0"
+    "Direct network couldn’t start on this port.\0"
+    "Tailscale connection hit an unexpected issue.\0"
+    "アクセス要求\0"
+    "{ip} がこの PC へのアクセスを要求しています。\nこのデバイスを承認しますか？\0"
+    "デバイスがアクセスを要求しています。TailRemote を開いて承認または拒否してください。\0";
 
 constexpr char kKoBlob[] =
     "TailRemote\0"
@@ -506,7 +553,23 @@ constexpr char kKoBlob[] =
     "방금 전\0"
     "{n}분 전\0"
     "{n}시간 전\0"
-    "{n}일 전\0";
+    "{n}일 전\0"
+    "Enabled, but no active network connection was found.\0"
+    "Could not load devices. Press F5 to try again.\0"
+    "The clipboard is busy. Please try again.\0"
+    "Could not open the default browser.\0"
+    "Could not update launch at login. Check the host and try again.\0"
+    "Could not enable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Could not disable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Update Check Failed\0"
+    "Could not check for updates: {error}\0"
+    "Virtual Display Error\0"
+    "Could not set up virtual display: {error}\0"
+    "Direct network couldn’t start on this port.\0"
+    "Tailscale connection hit an unexpected issue.\0"
+    "접근 요청\0"
+    "{ip}에서 이 PC에 대한 접근을 요청하고 있습니다.\n이 디바이스를 승인하시겠습니까?\0"
+    "디바이스가 접근을 요청하고 있습니다. TailRemote를 열어 승인하거나 거부하세요.\0";
 
 constexpr char kDeBlob[] =
     "TailRemote\0"
@@ -594,7 +657,23 @@ constexpr char kDeBlob[] =
     "gerade eben\0"
     "vor {n} Min.\0"
     "vor {n} Std.\0"
-    "vor {n} T.\0";
+    "vor {n} T.\0"
+    "Enabled, but no active network connection was found.\0"
+    "Could not load devices. Press F5 to try again.\0"
+    "The clipboard is busy. Please try again.\0"
+    "Could not open the default browser.\0"
+    "Could not update launch at login. Check the host and try again.\0"
+    "Could not enable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Could not disable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Update Check Failed\0"
+    "Could not check for updates: {error}\0"
+    "Virtual Display Error\0"
+    "Could not set up virtual display: {error}\0"
+    "Direct network couldn’t start on this port.\0"
+    "Tailscale connection hit an unexpected issue.\0"
+    "Zugriffsanfrage\0"
+    "{ip} fordert Zugriff auf diesen PC an.\nDieses Gerät zulassen?\0"
+    "Ein Gerät fordert Zugriff an. Öffne TailRemote, um zuzulassen oder abzulehnen.\0";
 
 constexpr char kFrBlob[] =
     "TailRemote\0"
@@ -682,7 +761,23 @@ constexpr char kFrBlob[] =
     "à l’instant\0"
     "il y a {n} min\0"
     "il y a {n} h\0"
-    "il y a {n} j\0";
+    "il y a {n} j\0"
+    "Enabled, but no active network connection was found.\0"
+    "Could not load devices. Press F5 to try again.\0"
+    "The clipboard is busy. Please try again.\0"
+    "Could not open the default browser.\0"
+    "Could not update launch at login. Check the host and try again.\0"
+    "Could not enable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Could not disable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Update Check Failed\0"
+    "Could not check for updates: {error}\0"
+    "Virtual Display Error\0"
+    "Could not set up virtual display: {error}\0"
+    "Direct network couldn’t start on this port.\0"
+    "Tailscale connection hit an unexpected issue.\0"
+    "Demande d’accès\0"
+    "{ip} demande l’accès à ce PC.\nApprouver cet appareil ?\0"
+    "Un appareil demande l’accès. Ouvrez TailRemote pour approuver ou refuser.\0";
 
 constexpr char kEsBlob[] =
     "TailRemote\0"
@@ -770,7 +865,23 @@ constexpr char kEsBlob[] =
     "ahora mismo\0"
     "hace {n} min\0"
     "hace {n} h\0"
-    "hace {n} d\0";
+    "hace {n} d\0"
+    "Enabled, but no active network connection was found.\0"
+    "Could not load devices. Press F5 to try again.\0"
+    "The clipboard is busy. Please try again.\0"
+    "Could not open the default browser.\0"
+    "Could not update launch at login. Check the host and try again.\0"
+    "Could not enable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Could not disable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Update Check Failed\0"
+    "Could not check for updates: {error}\0"
+    "Virtual Display Error\0"
+    "Could not set up virtual display: {error}\0"
+    "Direct network couldn’t start on this port.\0"
+    "Tailscale connection hit an unexpected issue.\0"
+    "Solicitud de acceso\0"
+    "{ip} está solicitando acceso a este PC.\n¿Aprobar este dispositivo?\0"
+    "Un dispositivo está solicitando acceso. Abre TailRemote para aprobar o denegar.\0";
 
 constexpr char kPtBlob[] =
     "TailRemote\0"
@@ -858,7 +969,23 @@ constexpr char kPtBlob[] =
     "agora\0"
     "há {n} min\0"
     "há {n} h\0"
-    "há {n} d\0";
+    "há {n} d\0"
+    "Enabled, but no active network connection was found.\0"
+    "Could not load devices. Press F5 to try again.\0"
+    "The clipboard is busy. Please try again.\0"
+    "Could not open the default browser.\0"
+    "Could not update launch at login. Check the host and try again.\0"
+    "Could not enable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Could not disable Remote unlock. Approve the administrator prompt and try again.\0"
+    "Update Check Failed\0"
+    "Could not check for updates: {error}\0"
+    "Virtual Display Error\0"
+    "Could not set up virtual display: {error}\0"
+    "Direct network couldn’t start on this port.\0"
+    "Tailscale connection hit an unexpected issue.\0"
+    "Solicitação de acesso\0"
+    "{ip} está solicitando acesso a este PC.\nAprovar este dispositivo?\0"
+    "Um dispositivo está solicitando acesso. Abra o TailRemote para aprovar ou negar.\0";
 
 struct LocaleBlob {
     const char* data;
@@ -868,14 +995,14 @@ struct LocaleBlob {
 
 constexpr std::array<LocaleBlob, kLangCount> kBlobs = {{
     {kEnBlob, static_cast<uint16_t>(sizeof(kEnBlob) - 1), static_cast<uint16_t>(kKeyCount)},
-    {kZhHansBlob, static_cast<uint16_t>(sizeof(kZhHansBlob) - 1), static_cast<uint16_t>(kLocalizedCount)},
-    {kZhHantBlob, static_cast<uint16_t>(sizeof(kZhHantBlob) - 1), static_cast<uint16_t>(kLocalizedCount)},
-    {kJaBlob, static_cast<uint16_t>(sizeof(kJaBlob) - 1), static_cast<uint16_t>(kLocalizedCount)},
-    {kKoBlob, static_cast<uint16_t>(sizeof(kKoBlob) - 1), static_cast<uint16_t>(kLocalizedCount)},
-    {kDeBlob, static_cast<uint16_t>(sizeof(kDeBlob) - 1), static_cast<uint16_t>(kLocalizedCount)},
-    {kFrBlob, static_cast<uint16_t>(sizeof(kFrBlob) - 1), static_cast<uint16_t>(kLocalizedCount)},
-    {kEsBlob, static_cast<uint16_t>(sizeof(kEsBlob) - 1), static_cast<uint16_t>(kLocalizedCount)},
-    {kPtBlob, static_cast<uint16_t>(sizeof(kPtBlob) - 1), static_cast<uint16_t>(kLocalizedCount)},
+    {kZhHansBlob, static_cast<uint16_t>(sizeof(kZhHansBlob) - 1), static_cast<uint16_t>(kKeyCount)},
+    {kZhHantBlob, static_cast<uint16_t>(sizeof(kZhHantBlob) - 1), static_cast<uint16_t>(kKeyCount)},
+    {kJaBlob, static_cast<uint16_t>(sizeof(kJaBlob) - 1), static_cast<uint16_t>(kKeyCount)},
+    {kKoBlob, static_cast<uint16_t>(sizeof(kKoBlob) - 1), static_cast<uint16_t>(kKeyCount)},
+    {kDeBlob, static_cast<uint16_t>(sizeof(kDeBlob) - 1), static_cast<uint16_t>(kKeyCount)},
+    {kFrBlob, static_cast<uint16_t>(sizeof(kFrBlob) - 1), static_cast<uint16_t>(kKeyCount)},
+    {kEsBlob, static_cast<uint16_t>(sizeof(kEsBlob) - 1), static_cast<uint16_t>(kKeyCount)},
+    {kPtBlob, static_cast<uint16_t>(sizeof(kPtBlob) - 1), static_cast<uint16_t>(kKeyCount)},
 }};
 
 constexpr bool validateAllBlobs() {
