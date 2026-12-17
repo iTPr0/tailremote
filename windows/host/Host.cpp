@@ -237,6 +237,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             std::lock_guard lock(mutex);
             directCfg = next;
             directError.clear();
+            authFailures.clear();
             return true;
         }
         if (directServer && boundDirectPort == next.port) {
@@ -245,6 +246,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             std::lock_guard lock(mutex);
             directCfg = next;
             directError.clear();
+            authFailures.clear();
             return true;
         }
 
@@ -282,6 +284,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             std::lock_guard lock(mutex);
             directCfg = next;
             directError.clear();
+            authFailures.clear();
         }
         directServer = std::move(srv);
         boundDirectPort = next.port;
