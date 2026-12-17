@@ -220,8 +220,11 @@ LRESULT handlePanelAppMessage(HWND w, UINT msg, WPARAM a, LPARAM b) {
             return 0;
         wakingPeers.erase(payload->key);
         const ULONGLONG now = GetTickCount64();
-        const ULONGLONG duration = payload->ok ? 4000 : 5000;
-        peerWakeFeedback[payload->key] = {payload->text, !payload->ok, now + duration};
+        if (payload->ok) {
+            peerWakeFeedback.erase(payload->key);
+        } else {
+            peerWakeFeedback[payload->key] = {payload->text, true, now + 5000};
+        }
         ULONGLONG nextExpiry = 0;
         for (const auto &kv : peerWakeFeedback) {
             if (kv.second.expiresAt > now && (nextExpiry == 0 || kv.second.expiresAt < nextExpiry))
