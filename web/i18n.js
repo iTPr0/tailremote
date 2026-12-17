@@ -238,27 +238,30 @@ function writeCachedPack(lang, pack) {
   } catch {}
 }
 
-function resolveBaseUrl() {
-  const custom = typeof globalThis !== 'undefined' ? globalThis.__TAILREMOTE_I18N_BASE__ : null;
-  if (typeof custom === 'string' && custom.trim()) {
-    return custom.trim().replace(/\/+$/, '');
-  }
-  return DEFAULT_CDN_BASE;
-}
-
 function resolveTimeoutMs() {
   const custom = typeof globalThis !== 'undefined' ? globalThis.__TAILREMOTE_I18N_TIMEOUT_MS__ : null;
   return Number.isFinite(custom) && custom > 0 ? custom : DEFAULT_FETCH_TIMEOUT_MS;
 }
 
-function fetchPack(lang) {
-  if (typeof fetch !== 'function') return Promise.resolve(null);
-  const existing = inFlight.get(lang);
-  if (existing) return existing;
-  const url = resolveBaseUrl() + '/' + encodeURIComponent(lang) + '.json?v=' + encodeURIComponent(I18N_VERSION);
+function packBaseUrls() {
+  const custom = typeof globalThis !== 'undefined' ? globalThis.__TAILREMOTE_I18N_BASE__ : null;
+  if (typeof custom === 'string' && custom.trim()) {
+    return [custom.trim().replace(/\/+$/, '')];
+  }
+  const bases = [];
+  if (typeof location !== 'undefined' && location &&
+      typeof location.origin === 'string' && location.origin && location.origin !== 'null') {
+    bases.push(location.origin + '/i18n');
+  }
+  bases.push(DEFAULT_CDN_BASE);
+  return bases;
+}
+
+function fetchPackFrom(base, lang) {
+  const url = base + '/' + encodeURIComponent(lang) + '.json?v=' + encodeURIComponent(I18N_VERSION);
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   let timer = null;
-  const promise = (async () => {
+  return (async () => {
     try {
       if (controller) {
         timer = setTimeout(() => controller.abort(), resolveTimeoutMs());
@@ -270,6 +273,23 @@ function fetchPack(lang) {
       return null;
     } finally {
       if (timer !== null) clearTimeout(timer);
+    }
+  })();
+}
+
+function fetchPack(lang) {
+  if (typeof fetch !== 'function') return Promise.resolve(null);
+  const existing = inFlight.get(lang);
+  if (existing) return existing;
+  const bases = packBaseUrls();
+  const promise = (async () => {
+    try {
+      for (const base of bases) {
+        const pack = await fetchPackFrom(base, lang);
+        if (pack) return pack;
+      }
+      return null;
+    } finally {
       inFlight.delete(lang);
     }
   })();

@@ -104,6 +104,10 @@ try {
         & $pythonExe @pythonArgs $minifyScript (Join-Path $bundle 'Web')
         if ($LASTEXITCODE -ne 0) { throw 'Web asset minification failed' }
     }
+    $i18nSrc = Join-Path $out 'Web\i18n'
+    if (Test-Path -LiteralPath $i18nSrc) {
+        Copy-Item -LiteralPath $i18nSrc -Destination (Join-Path $bundle 'Web\i18n') -Recurse -Force
+    }
     foreach($doc in @('LICENSE','THIRD_PARTY_LICENSES.md')){
         $src=Join-Path $root $doc
         if(Test-Path -LiteralPath $src){ Copy-Item -LiteralPath $src -Destination $bundle -Force }

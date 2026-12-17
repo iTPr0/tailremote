@@ -84,6 +84,8 @@ if [[ "$configuration" == "release" ]]; then
     # Served dynamically (180x180 PNG cached from TailRemote.icns) by Server.swift.
     rm -f "$app/Contents/Resources/Web/icon-180.png"
     python3 ../scripts/minify-web.py "$app/Contents/Resources/Web"
+    mkdir -p "$app/Contents/Resources/Web/i18n"
+    cp ../web/i18n/*.json "$app/Contents/Resources/Web/i18n/"
     strip -N "$app/Contents/MacOS/TailRemote"
 fi
 

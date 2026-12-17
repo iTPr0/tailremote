@@ -47,6 +47,8 @@ package() {
     install -dm755 "${pkgdir}/usr/share/tailremote/web"
     cp -a "${root}/web/." "${pkgdir}/usr/share/tailremote/web/"
     python3 "${root}/scripts/minify-web.py" "${pkgdir}/usr/share/tailremote/web"
+    mkdir -p "${pkgdir}/usr/share/tailremote/web/i18n"
+    cp -a "${root}/web/i18n/." "${pkgdir}/usr/share/tailremote/web/i18n/"
     install -dm755 "${pkgdir}/usr/share/icons/hicolor/scalable/apps"
     ln -s /usr/share/tailremote/web/icon.svg \
         "${pkgdir}/usr/share/icons/hicolor/scalable/apps/tailremote.svg"
