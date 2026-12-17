@@ -105,7 +105,7 @@ bool peerIsControlling(const Peer &peer) {
 
 std::wstring peerActionLabel(const Peer &peer) {
     if (!peer.available) {
-        return T(tv::i18n::Key::DeviceWakeBtn);
+        return T(tv::i18n::Key::DeviceConnectBtn);
     }
     return (!stalePeers && peer.viewing && !peerIsControlling(peer)) ? T(tv::i18n::Key::DeviceShowBtn)
                                                                      : T(tv::i18n::Key::DeviceConnectBtn);

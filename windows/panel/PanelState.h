@@ -43,6 +43,7 @@ extern std::optional<bool> pending;
 extern bool discovering, stalePeers;
 extern std::vector<Peer> peers;
 extern tv::FlatMap<std::wstring, ULONGLONG> connectingPeers;
+extern tv::FlatMap<std::wstring, ULONGLONG> pendingConnectPeers;
 bool isPeerConnecting(const std::wstring &dns);
 struct PeerWakeFeedback {
     std::wstring text;

@@ -32,6 +32,7 @@ std::optional<bool> pending;
 bool discovering = false, stalePeers = false;
 std::vector<Peer> peers;
 tv::FlatMap<std::wstring, ULONGLONG> connectingPeers;
+tv::FlatMap<std::wstring, ULONGLONG> pendingConnectPeers;
 tv::FlatMap<std::wstring, bool> wakingPeers;
 tv::FlatMap<std::wstring, PeerWakeFeedback> peerWakeFeedback;
 

@@ -370,12 +370,32 @@ void beginDiscovery(bool background) {
     }).detach();
 }
 
+void flushPendingPeerConnects() {
+    if (pendingConnectPeers.empty()) return;
+    const ULONGLONG now = GetTickCount64();
+    for (auto it = pendingConnectPeers.begin(); it != pendingConnectPeers.end();) {
+        if (now >= it->second) {
+            it = pendingConnectPeers.erase(it);
+            continue;
+        }
+        auto peer = std::find_if(peers.begin(), peers.end(),
+                                 [&](const Peer &p) { return p.dns == it->first; });
+        if (peer != peers.end() && peer->available) {
+            connectPeer(size_t(peer - peers.begin()));
+            it = pendingConnectPeers.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
 void showPeers(std::optional<std::vector<Peer>> &result, bool complete) {
     if (!complete) {
         if (!result || result->size() <= peers.size())
             return;
         stalePeers = false;
         peers = std::move(*result);
+        flushPendingPeerConnects();
         render(true);
         return;
     }
@@ -397,6 +417,7 @@ void showPeers(std::optional<std::vector<Peer>> &result, bool complete) {
         pressedPeerRelay = -1;
         pressedPeerName = -1;
     }
+    flushPendingPeerConnects();
     render(changed);
 }
 
@@ -489,6 +510,8 @@ void activate(int id) {
         size_t idx = size_t(id - FirstPeer);
         if (idx < peers.size() && !peers[idx].available) {
             wakePeerAt(idx);
+            if (!peers[idx].dns.empty())
+                pendingConnectPeers[peers[idx].dns] = GetTickCount64() + 300000;
         } else {
             connectPeer(idx);
         }
