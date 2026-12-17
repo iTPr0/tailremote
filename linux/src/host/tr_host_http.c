@@ -131,6 +131,306 @@ static bool is_direct_cookie_valid(tr_host_t *host, const tailhttp_req_t *req, u
     return true;
 }
 
+static void access_auth_snapshot(tr_host_t *host, char *pwd, size_t pwd_cap,
+                                 char *tok, size_t tok_cap) {
+    pthread_mutex_lock(&host->mu);
+    snprintf(pwd, pwd_cap, "%s", host->access_password);
+    snprintf(tok, tok_cap, "%s", host->access_token);
+    pthread_mutex_unlock(&host->mu);
+}
+
+static bool is_access_cookie_valid(tr_host_t *host, const tailhttp_req_t *req) {
+    char cookie[128] = {0};
+    if (!tailhttp_cookie(req, "tr_access", cookie, sizeof(cookie))) return false;
+    char pwd[TR_ACCESS_PASSWORD_MAX + 1];
+    char tok[65];
+    access_auth_snapshot(host, pwd, sizeof(pwd), tok, sizeof(tok));
+    return pwd[0] && tok[0] && tailhttp_const_time_eq(cookie, tok);
+}
+
+/* ---- Access approval: gate remote viewers until the host approves ---- */
+
+enum {
+    ACC_GATE_OK = 0,
+    ACC_GATE_PENDING = 1,
+    ACC_GATE_PENDING_NEW = 2,
+    ACC_GATE_DENIED = 3,
+    ACC_GATE_FULL = 4
+};
+
+static bool access_peer_approved_locked(const tr_host_t *host, const char *ip) {
+    for (int i = 0; i < host->access_peer_count; ++i) {
+        if (strcmp(host->access_peers[i], ip) == 0) return true;
+    }
+    return false;
+}
+
+static void access_prune_locked(tr_host_t *host, uint64_t now) {
+    for (int i = 0; i < TR_MAX_ACCESS_PENDING; ++i) {
+        if (host->access_pending_id[i][0] &&
+            now - host->access_pending_since[i] > 120000ULL) {
+            host->access_pending_id[i][0] = '\0';
+            host->access_pending_ip[i][0] = '\0';
+            host->access_pending_since[i] = 0;
+        }
+    }
+    for (int i = 0; i < TR_MAX_ACCESS_DENIED; ++i) {
+        if (host->access_denied_ip[i][0] && now >= host->access_denied_until[i]) {
+            host->access_denied_ip[i][0] = '\0';
+            host->access_denied_until[i] = 0;
+        }
+        if (host->access_pass_ip[i][0] && now >= host->access_pass_until[i]) {
+            host->access_pass_ip[i][0] = '\0';
+            host->access_pass_until[i] = 0;
+        }
+        if (host->access_authpass_ip[i][0] && now >= host->access_authpass_until[i]) {
+            host->access_authpass_ip[i][0] = '\0';
+            host->access_authpass_until[i] = 0;
+        }
+    }
+}
+
+static bool access_authpass_valid_locked(tr_host_t *host, const char *ip, uint64_t now) {
+    for (int i = 0; i < TR_MAX_ACCESS_DENIED; ++i) {
+        if (host->access_authpass_ip[i][0] && strcmp(host->access_authpass_ip[i], ip) == 0) {
+            return now < host->access_authpass_until[i];
+        }
+    }
+    return false;
+}
+
+static void access_authpass_set(tr_host_t *host, const char *ip) {
+    if (!ip || !ip[0]) return;
+    const uint64_t now = tr_host_now_ms();
+    pthread_mutex_lock(&host->mu);
+    access_prune_locked(host, now);
+    int slot = -1;
+    for (int i = 0; i < TR_MAX_ACCESS_DENIED; ++i) {
+        if (host->access_authpass_ip[i][0] &&
+            strcmp(host->access_authpass_ip[i], ip) == 0) {
+            slot = i;
+            break;
+        }
+        if (slot < 0 && (!host->access_authpass_ip[i][0] ||
+                         now >= host->access_authpass_until[i])) {
+            slot = i;
+        }
+    }
+    if (slot < 0) slot = 0;
+    snprintf(host->access_authpass_ip[slot], TR_ACCESS_IP_MAX, "%s", ip);
+    host->access_authpass_until[slot] = now + 1000ULL;
+    pthread_mutex_unlock(&host->mu);
+}
+
+/* Returns the gate outcome and copies the pending request id into id_out. */
+static int access_approval_check(tr_host_t *host, const char *ip,
+                                 char *id_out, size_t id_cap) {
+    if (!ip || !ip[0]) return ACC_GATE_OK;
+    if (id_out && id_cap) id_out[0] = '\0';
+    pthread_mutex_lock(&host->mu);
+    if (!host->access_approval) {
+        pthread_mutex_unlock(&host->mu);
+        return ACC_GATE_OK;
+    }
+    const uint64_t now = tr_host_now_ms();
+    access_prune_locked(host, now);
+    for (int i = 0; i < TR_MAX_ACCESS_DENIED; ++i) {
+        if (host->access_pass_ip[i][0] && strcmp(host->access_pass_ip[i], ip) == 0 &&
+            now < host->access_pass_until[i]) {
+            pthread_mutex_unlock(&host->mu);
+            return ACC_GATE_OK;
+        }
+    }
+    for (int i = 0; i < TR_MAX_ACCESS_PENDING; ++i) {
+        if (host->access_pending_id[i][0] && strcmp(host->access_pending_ip[i], ip) == 0) {
+            if (id_out && id_cap) {
+                snprintf(id_out, id_cap, "%s", host->access_pending_id[i]);
+            }
+            pthread_mutex_unlock(&host->mu);
+            return ACC_GATE_PENDING;
+        }
+    }
+    for (int i = 0; i < TR_MAX_ACCESS_DENIED; ++i) {
+        if (host->access_denied_ip[i][0] && strcmp(host->access_denied_ip[i], ip) == 0 &&
+            now < host->access_denied_until[i]) {
+            pthread_mutex_unlock(&host->mu);
+            return ACC_GATE_DENIED;
+        }
+    }
+    int slot = -1;
+    for (int i = 0; i < TR_MAX_ACCESS_PENDING; ++i) {
+        if (!host->access_pending_id[i][0]) { slot = i; break; }
+    }
+    if (slot < 0) {
+        pthread_mutex_unlock(&host->mu);
+        return ACC_GATE_FULL;
+    }
+    char id[TR_ACCESS_ID_MAX];
+    tr_host_generate_random_hex(id, 16);
+    snprintf(host->access_pending_id[slot], sizeof(host->access_pending_id[slot]), "%s", id);
+    snprintf(host->access_pending_ip[slot], sizeof(host->access_pending_ip[slot]), "%s", ip);
+    host->access_pending_since[slot] = now;
+    if (id_out && id_cap) snprintf(id_out, id_cap, "%s", id);
+    pthread_mutex_unlock(&host->mu);
+    return ACC_GATE_PENDING_NEW;
+}
+
+static void access_send_pending(tr_host_t *host, tailhttp_conn_t *conn,
+                                const char *ip, const char *id, bool notify) {
+    (void)host;
+    tr_jb_t jb;
+    tr_jb_init(&jb, 128);
+    tr_jb_obj_begin(&jb);
+    tr_jb_kv_bool(&jb, "approvalPending", true);
+    tr_jb_kv_str(&jb, "requestId", id);
+    tr_jb_obj_end(&jb);
+    size_t jlen = 0;
+    char *json = tr_jb_take(&jb, &jlen);
+    tailhttp_send_json(conn, 202, json ? json : "{}", json ? jlen : 2, NULL);
+    free(json);
+    if (notify && ip && ip[0]) {
+        char title[64];
+        char note[192];
+        snprintf(title, sizeof(title), "Access Request");
+        snprintf(note, sizeof(note),
+                 "%s is requesting access to this PC. Approve this device?", ip);
+        tr_omarchy_notify(title, note);
+    }
+}
+
+static void handle_access_decision(tr_host_t *host, tailhttp_conn_t *conn,
+                                   const tailhttp_req_t *req, bool approve) {
+    tr_jv_t *body = tr_json_parse(req->body ? req->body : "", req->body_len);
+    const char *id = tr_jv_str(tr_jv_get(body, "id"), "");
+    char found_ip[TR_ACCESS_IP_MAX] = {0};
+    bool found = false;
+    if (id[0]) {
+        pthread_mutex_lock(&host->mu);
+        for (int i = 0; i < TR_MAX_ACCESS_PENDING; ++i) {
+            if (host->access_pending_id[i][0] && strcmp(host->access_pending_id[i], id) == 0) {
+                snprintf(found_ip, sizeof(found_ip), "%s", host->access_pending_ip[i]);
+                host->access_pending_id[i][0] = '\0';
+                host->access_pending_ip[i][0] = '\0';
+                host->access_pending_since[i] = 0;
+                found = true;
+                break;
+            }
+        }
+        if (found) {
+            const uint64_t now = tr_host_now_ms();
+            if (approve) {
+                if (!access_peer_approved_locked(host, found_ip) &&
+                    host->access_peer_count < TR_ACCESS_MAX_PEERS) {
+                    snprintf(host->access_peers[host->access_peer_count],
+                             TR_ACCESS_PEER_MAX, "%s", found_ip);
+                    host->access_peer_count++;
+                }
+                int pslot = -1;
+                for (int i = 0; i < TR_MAX_ACCESS_DENIED; ++i) {
+                    if (!host->access_pass_ip[i][0] || now >= host->access_pass_until[i]) {
+                        pslot = i;
+                        break;
+                    }
+                }
+                if (pslot < 0) pslot = 0;
+                snprintf(host->access_pass_ip[pslot], TR_ACCESS_IP_MAX, "%s", found_ip);
+                host->access_pass_until[pslot] = now + 20000ULL;
+                int aslot = -1;
+                for (int i = 0; i < TR_MAX_ACCESS_DENIED; ++i) {
+                    if (host->access_authpass_ip[i][0] &&
+                        strcmp(host->access_authpass_ip[i], found_ip) == 0) {
+                        aslot = i;
+                        break;
+                    }
+                    if (aslot < 0 && (!host->access_authpass_ip[i][0] ||
+                                      now >= host->access_authpass_until[i])) {
+                        aslot = i;
+                    }
+                }
+                if (aslot < 0) aslot = 0;
+                snprintf(host->access_authpass_ip[aslot], TR_ACCESS_IP_MAX, "%s", found_ip);
+                host->access_authpass_until[aslot] = now + 20000ULL;
+                for (int i = 0; i < TR_MAX_ACCESS_DENIED; ++i) {
+                    if (host->access_denied_ip[i][0] &&
+                        strcmp(host->access_denied_ip[i], found_ip) == 0) {
+                        host->access_denied_ip[i][0] = '\0';
+                        host->access_denied_until[i] = 0;
+                    }
+                    if (host->access_pass_ip[i][0] &&
+                        strcmp(host->access_pass_ip[i], found_ip) == 0 && i != pslot) {
+                        host->access_pass_ip[i][0] = '\0';
+                        host->access_pass_until[i] = 0;
+                    }
+                }
+            } else {
+                int slot = -1;
+                for (int i = 0; i < TR_MAX_ACCESS_DENIED; ++i) {
+                    if (!host->access_denied_ip[i][0] || now >= host->access_denied_until[i]) {
+                        slot = i;
+                        break;
+                    }
+                }
+                if (slot >= 0) {
+                    snprintf(host->access_denied_ip[slot], TR_ACCESS_IP_MAX, "%s", found_ip);
+                    host->access_denied_until[slot] = now + 120000ULL;
+                }
+                for (int i = 0; i < TR_MAX_ACCESS_DENIED; ++i) {
+                    if (host->access_pass_ip[i][0] &&
+                        strcmp(host->access_pass_ip[i], found_ip) == 0) {
+                        host->access_pass_ip[i][0] = '\0';
+                        host->access_pass_until[i] = 0;
+                    }
+                }
+            }
+        }
+        pthread_mutex_unlock(&host->mu);
+    }
+    tr_json_free(body);
+    if (!found) {
+        tailhttp_send_error(conn, 404, "Access request not found or already handled.", NULL, false);
+        return;
+    }
+    if (approve) {
+        (void)tr_settings_add_approved_peer(found_ip);
+    }
+    tailhttp_send_json(conn, 200, "{\"ok\":true}", 11, NULL);
+}
+
+static void handle_access_approval_toggle(tr_host_t *host, tailhttp_conn_t *conn,
+                                          const tailhttp_req_t *req) {
+    tr_jv_t *body = tr_json_parse(req->body ? req->body : "", req->body_len);
+    const tr_jv_t *en = tr_jv_get(body, "enabled");
+    if (!tr_jv_is_bool(en)) {
+        tr_json_free(body);
+        tailhttp_send_error(conn, 400, "Invalid JSON body.", NULL, false);
+        return;
+    }
+    bool enabled = tr_jv_bool(en, false);
+    tr_json_free(body);
+
+    tr_access_settings_t acc;
+    tr_settings_load_access(&acc);
+    acc.approval = enabled;
+    if (!tr_settings_save_access(&acc)) {
+        tailhttp_send_error(conn, 500, "Could not save access approval setting.", NULL, false);
+        return;
+    }
+    pthread_mutex_lock(&host->mu);
+    host->access_approval = enabled;
+    pthread_mutex_unlock(&host->mu);
+
+    tr_jb_t jb;
+    tr_jb_init(&jb, 64);
+    tr_jb_obj_begin(&jb);
+    tr_jb_kv_bool(&jb, "ok", true);
+    tr_jb_kv_bool(&jb, "accessApproval", enabled);
+    tr_jb_obj_end(&jb);
+    size_t jlen = 0;
+    char *json = tr_jb_take(&jb, &jlen);
+    tailhttp_send_json(conn, 200, json ? json : "{}", json ? jlen : 2, NULL);
+    free(json);
+}
+
 static bool host_is_streaming(const tailhttp_req_t *req, void *userdata) {
     (void)userdata;
     return strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/files/upload") == 0;
@@ -291,6 +591,83 @@ static void handle_direct_control(tr_host_t *host, tailhttp_conn_t *conn, const 
     free(json);
 }
 
+static void handle_access_control(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp_req_t *req) {
+    tr_jv_t *body = tr_json_parse(req->body ? req->body : "", req->body_len);
+    const char *raw = tr_jv_str(tr_jv_get(body, "password"), "");
+
+    const char *s = raw;
+    while (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') s++;
+    size_t len = strlen(s);
+    while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\t' ||
+                       s[len - 1] == '\r' || s[len - 1] == '\n')) {
+        len--;
+    }
+
+    if (len > TR_ACCESS_PASSWORD_MAX) {
+        tr_json_free(body);
+        tailhttp_send_error(conn, 400, "Password is too long.", NULL, false);
+        return;
+    }
+    if (len > 0 && len < 4) {
+        tr_json_free(body);
+        tailhttp_send_error(conn, 400, "Password must be at least 4 characters.", NULL, false);
+        return;
+    }
+
+    tr_access_settings_t next;
+    tr_settings_load_access(&next);
+    next.password[0] = '\0';
+    next.token[0] = '\0';
+    if (len > 0) {
+        snprintf(next.password, sizeof(next.password), "%.*s", (int)len, s);
+        tr_host_generate_random_hex(next.token, 16);
+    }
+    tr_json_free(body);
+
+    if (!tr_settings_save_access(&next)) {
+        tailhttp_send_error(conn, 500, "Failed to persist access password.", NULL, false);
+        return;
+    }
+
+    tr_session_t *to_close[TR_MAX_SESSIONS];
+    int close_count = 0;
+    bool need_wake = false;
+
+    pthread_mutex_lock(&host->mu);
+    snprintf(host->access_password, sizeof(host->access_password), "%s", next.password);
+    snprintf(host->access_token, sizeof(host->access_token), "%s", next.token);
+    if (next.password[0]) {
+        for (int i = 0; i < TR_MAX_SESSIONS; ++i) {
+            tr_session_t *sess = host->sessions[i];
+            if (sess && !sess->direct) {
+                tr_host_detach_session_locked(host, sess);
+                to_close[close_count++] = sess;
+            }
+        }
+        if (close_count > 0) {
+            tr_host_refresh_idle_inhibit_locked(host);
+            need_wake = tr_host_update_idle_state_locked(host);
+        }
+    }
+    pthread_mutex_unlock(&host->mu);
+
+    for (int i = 0; i < close_count; ++i) {
+        tr_host_teardown_session_resources(to_close[i]);
+    }
+    if (need_wake) tr_host_wake_reaper(host);
+
+    tr_jb_t jb;
+    tr_jb_init(&jb, 96);
+    tr_jb_obj_begin(&jb);
+    tr_jb_kv_bool(&jb, "ok", true);
+    tr_jb_kv_bool(&jb, "accessPasswordSet", next.password[0] != '\0');
+    tr_jb_obj_end(&jb);
+    size_t jlen = 0;
+    char *json = tr_jb_take(&jb, &jlen);
+    tailhttp_send_json(conn, 200, json, jlen, NULL);
+    free(json);
+}
+
 static void host_handle_request(tr_host_t *host, tailhttp_conn_t *conn,
                                 const tailhttp_req_t *req, bool is_direct_req) {
     /* Reject public Tailscale Funnel requests */
@@ -344,6 +721,47 @@ static void host_handle_request(tr_host_t *host, tailhttp_conn_t *conn,
         if (!tailhttp_origin_matches(origin, expected_origin)) {
             tailhttp_send_error(conn, 403, "Open this action from TailRemote.", NULL, false);
             return;
+        }
+    }
+
+    /* Optional access password for remote (Tailscale Serve) viewers */
+    bool access_authed = true;
+    if (!is_direct_req && !local) {
+        char acc_pwd[TR_ACCESS_PASSWORD_MAX + 1];
+        char acc_tok[65];
+        access_auth_snapshot(host, acc_pwd, sizeof(acc_pwd), acc_tok, sizeof(acc_tok));
+        if (acc_pwd[0]) {
+            if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/auth") == 0) {
+                if (auth_is_rate_limited(host, req->peer_ip)) {
+                    tailhttp_send_error(conn, 429, "Too many failed attempts. Try again in a minute.", NULL, true);
+                    return;
+                }
+                tr_jv_t *body = tr_json_parse(req->body ? req->body : "", req->body_len);
+                const char *tok = tr_jv_str(tr_jv_get(body, "token"), "");
+                bool valid = tailhttp_const_time_eq(tok, acc_pwd);
+                tr_json_free(body);
+                if (!valid) {
+                    auth_record_failure(host, req->peer_ip);
+                    tailhttp_send_error(conn, 401, "Invalid access password.", NULL, true);
+                    return;
+                }
+                auth_clear_failures(host, req->peer_ip);
+                char caller_ip[TR_ACCESS_IP_MAX] = {0};
+                (void)extract_xff_last_ip(req, caller_ip, sizeof(caller_ip));
+                if (!caller_ip[0]) snprintf(caller_ip, sizeof(caller_ip), "%s", req->peer_ip);
+                access_authpass_set(host, caller_ip);
+                char cookie_hdr[256];
+                snprintf(cookie_hdr, sizeof(cookie_hdr),
+                         "Set-Cookie: tr_access=%s; HttpOnly; SameSite=Strict; Path=/; Secure; Max-Age=2592000\r\n",
+                         acc_tok);
+                tailhttp_send_json(conn, 200, "{}", 2, cookie_hdr);
+                return;
+            }
+            access_authed = is_access_cookie_valid(host, req);
+            if (strncmp(req->path, "/api/", 5) == 0 && !access_authed) {
+                tailhttp_send_error(conn, 401, "Authentication required.", NULL, true);
+                return;
+            }
         }
     }
 
@@ -433,6 +851,42 @@ static void host_handle_request(tr_host_t *host, tailhttp_conn_t *conn,
         return;
     }
 
+    if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/access") == 0) {
+        if (!local || is_direct_req) {
+            tailhttp_send_error(conn, 403, "Local access required.", NULL, false);
+            return;
+        }
+        handle_access_control(host, conn, req);
+        return;
+    }
+
+    if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/access/approve") == 0) {
+        if (!local || is_direct_req) {
+            tailhttp_send_error(conn, 403, "Local access required.", NULL, false);
+            return;
+        }
+        handle_access_decision(host, conn, req, true);
+        return;
+    }
+
+    if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/access/deny") == 0) {
+        if (!local || is_direct_req) {
+            tailhttp_send_error(conn, 403, "Local access required.", NULL, false);
+            return;
+        }
+        handle_access_decision(host, conn, req, false);
+        return;
+    }
+
+    if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/access/approval") == 0) {
+        if (!local || is_direct_req) {
+            tailhttp_send_error(conn, 403, "Local access required.", NULL, false);
+            return;
+        }
+        handle_access_approval_toggle(host, conn, req);
+        return;
+    }
+
     if ((strcmp(req->method, "GET") == 0 || strcmp(req->method, "POST") == 0) &&
         strcmp(req->path, "/api/control-state") == 0) {
         tr_host_handle_control_state(host, conn, req, is_direct_req);
@@ -440,6 +894,42 @@ static void host_handle_request(tr_host_t *host, tailhttp_conn_t *conn,
     }
 
     if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/offer") == 0) {
+        if (!is_direct_req && !local) {
+            char caller_ip[TR_ACCESS_IP_MAX] = {0};
+            (void)extract_xff_last_ip(req, caller_ip, sizeof(caller_ip));
+            char acc_pwd_chk[TR_ACCESS_PASSWORD_MAX + 1];
+            char acc_tok_chk[65];
+            access_auth_snapshot(host, acc_pwd_chk, sizeof(acc_pwd_chk), acc_tok_chk, sizeof(acc_tok_chk));
+            const bool has_password = acc_pwd_chk[0] != '\0';
+            bool password_ok = false;
+            if (has_password && caller_ip[0]) {
+                const uint64_t now = tr_host_now_ms();
+                pthread_mutex_lock(&host->mu);
+                access_prune_locked(host, now);
+                password_ok = access_authpass_valid_locked(host, caller_ip, now);
+                pthread_mutex_unlock(&host->mu);
+            }
+            if (!password_ok) {
+                char req_id[TR_ACCESS_ID_MAX] = {0};
+                int gate = access_approval_check(host, caller_ip, req_id, sizeof(req_id));
+                if (gate == ACC_GATE_PENDING || gate == ACC_GATE_PENDING_NEW) {
+                    access_send_pending(host, conn, caller_ip, req_id, gate == ACC_GATE_PENDING_NEW);
+                    return;
+                }
+                if (gate == ACC_GATE_DENIED) {
+                    tailhttp_send_json(conn, 403, "{\"approvalDenied\":true}", 23, NULL);
+                    return;
+                }
+                if (gate == ACC_GATE_FULL) {
+                    tailhttp_send_error(conn, 503, "Too many pending access requests.", NULL, false);
+                    return;
+                }
+                if (has_password) {
+                    tailhttp_send_error(conn, 401, "Authentication required.", NULL, true);
+                    return;
+                }
+            }
+        }
         tr_host_handle_offer(host, conn, req, is_direct_req, direct_auth_gen);
         return;
     }
@@ -482,7 +972,7 @@ static void host_handle_request(tr_host_t *host, tailhttp_conn_t *conn,
     /* SPA entry points & static web/ assets */
     if (strcmp(req->path, "/") == 0 || strcmp(req->path, "/index.html") == 0 ||
         strncmp(req->path, "/display/", 9) == 0) {
-        bool allow_inline = !is_direct_req || is_direct_cookie_valid(host, req, NULL);
+        bool allow_inline = is_direct_req ? is_direct_cookie_valid(host, req, NULL) : access_authed;
         tr_host_handle_index_html(host, conn, req, is_direct_req, allow_inline, NULL);
         return;
     }

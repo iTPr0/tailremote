@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 import Network
 import ServiceManagement
+import UserNotifications
 
 @main
 @MainActor
@@ -43,6 +44,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var recent: [String: String] {
         get { UserDefaults.standard.dictionary(forKey: "RecentDesktopNames") as? [String: String] ?? [:] }
         set { UserDefaults.standard.set(newValue, forKey: "RecentDesktopNames") }
+    }
+
+    private var approvalQueue: [(id: String, ip: String, created: Date)] = []
+    private var approvalAlertUp = false
+    private var approvalAlert: NSAlert?
+    private var approvalTimeout: Timer?
+
+    private func presentAccessApproval(requestID: String, ip: String) {
+        notifyAccessApproval(ip: ip)
+        if approvalAlertUp {
+            approvalQueue.append((id: requestID, ip: ip, created: Date()))
+            return
+        }
+        showAccessApprovalAlert(requestID: requestID, ip: ip)
+    }
+
+    private func showAccessApprovalAlert(requestID: String, ip: String) {
+        guard let server else { return }
+        approvalAlertUp = true
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = "Access Request"
+        alert.informativeText = "\(ip) is requesting access to this Mac.\nApprove this device?"
+        alert.addButton(withTitle: "Allow")
+        alert.addButton(withTitle: "Deny")
+        alert.addButton(withTitle: "Cancel")
+        approvalAlert = alert
+        approvalTimeout?.invalidate()
+        approvalTimeout = Timer.scheduledTimer(withTimeInterval: 60, repeats: false) { [weak self] _ in
+            Task { @MainActor in self?.approvalAlert?.window.close() }
+        }
+        NonModalAlert.present(alert, tag: "access-approval-\(requestID)") { [weak self] response in
+            guard let self else { return }
+            self.approvalTimeout?.invalidate()
+            self.approvalTimeout = nil
+            self.approvalAlert = nil
+            self.approvalAlertUp = false
+            switch response {
+            case .alertFirstButtonReturn:
+                Task { try? await server.approveAccessRequest(id: requestID) }
+            case .alertSecondButtonReturn:
+                Task { await server.denyAccessRequest(id: requestID) }
+            default:
+                break
+            }
+            self.presentNextAccessApproval()
+        }
+    }
+
+    private func presentNextAccessApproval() {
+        let cutoff = Date().addingTimeInterval(-120)
+        approvalQueue.removeAll { $0.created < cutoff }
+        guard let next = approvalQueue.first else { return }
+        approvalQueue.removeFirst()
+        showAccessApprovalAlert(requestID: next.id, ip: next.ip)
+    }
+
+    private func notifyAccessApproval(ip: String) {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "Access Request"
+            content.body = "\(ip) is requesting access to this Mac."
+            center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -103,6 +170,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         host.onDirectConfigChanged = { [server] config in
             guard let server else { return }
             try await server.configureDirect(config)
+        }
+        let initialAccessAuth = SettingsStore.loadAccessAuth()
+        await server.setAccessAuth(password: initialAccessAuth.password, token: initialAccessAuth.token)
+        host.onAccessAuthChanged = { [server] config in
+            await server?.setAccessAuth(password: config.password, token: config.token)
+        }
+        await server.setAccessApproval(
+            enabled: SettingsStore.loadAccessApproval(),
+            peers: SettingsStore.loadApprovedPeers()
+        )
+        host.accessApprovalStatus = { [server] in
+            await server?.accessApprovalStatusPayload() ?? [:]
+        }
+        await server.setAccessApprovalHandler { [weak self] requestID, ip in
+            Task { @MainActor in
+                self?.presentAccessApproval(requestID: requestID, ip: ip)
+            }
         }
         Task {
             do { try await server.run() }

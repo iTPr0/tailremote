@@ -25,6 +25,10 @@ final class HostController {
     var networkError: String?
     var displayError: String?
     var directConfig: DirectNetworkConfig = SettingsStore.loadDirectNetwork()
+    var accessAuth: AccessAuthConfig = SettingsStore.loadAccessAuth()
+    var onAccessAuthChanged: ((AccessAuthConfig) async -> Void)?
+    /// Supplies extra /api/status fields (accessApproval, accessRequests).
+    var accessApprovalStatus: (() async -> [String: Any])?
     private var directListening = false
     var directError: String?
     var onDirectConfigChanged: ((DirectNetworkConfig) async throws -> Void)?
@@ -167,6 +171,7 @@ final class HostController {
                     "connections": media.sessionCount, "sessions": await media.sessionSummaries(),
                     "displays": displays.list(),
                     "codecs": media.supportedCodecs, "localSettings": req.local,
+                    "accessPasswordSet": !accessAuth.password.isEmpty,
                     "update": AppUpdater.shared.remoteStatusPayload(),
                     "direct": directStatusPayload(includeToken: req.local),
                     "lan": localLANs.map(\.dictionary)
@@ -176,6 +181,9 @@ final class HostController {
                     if !wakeable.isEmpty { status["wakeablePeers"] = wakeable }
                 }
                 if let error = media.lastSessionError { status["lastSessionError"] = error }
+                if let extra = await accessApprovalStatus?() {
+                    for (key, value) in extra { status[key] = value }
+                }
                 response = status
             case ("POST", "/api/wake"):
                 guard !req.direct else { throw PlatformError("Tailnet access required.", status: 403) }
@@ -239,6 +247,25 @@ final class HostController {
                 }
                 _ = try await updateDirect(enabled: enabled, port: portValue, rotateToken: rotateToken)
                 response = directStatusPayload(includeToken: true)
+            case ("POST", "/api/access"):
+                guard req.local else { throw PlatformError("Local access required.", status: 403) }
+                let body = try JSONObject.decode(req.body)
+                let raw = try JSONObject.optString(body, "password") ?? ""
+                let password = try AccessAuthConfig.validatedPassword(raw)
+                var next = AccessAuthConfig()
+                next.password = password
+                if !password.isEmpty { next.token = DirectNetworkConfig.generateToken() }
+                do {
+                    try SettingsStore.saveAccessAuth(next)
+                } catch {
+                    throw PlatformError(error.localizedDescription, status: 500)
+                }
+                if next.password != accessAuth.password {
+                    media.endRemoteViewers()
+                }
+                accessAuth = next
+                await onAccessAuthChanged?(next)
+                response = ["ok": true, "accessPasswordSet": !next.password.isEmpty]
             case ("POST", "/api/offer"):
                 do {
                     PlatformPower.wakeDisplay()

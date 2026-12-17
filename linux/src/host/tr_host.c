@@ -393,6 +393,21 @@ tr_host_t *tr_host_create(const tr_host_config_t *cfg) {
         if (ds.token[0]) {
             snprintf(host->direct_token, sizeof(host->direct_token), "%s", ds.token);
         }
+        tr_access_settings_t acc;
+        tr_settings_load_access(&acc);
+        host->access_approval = acc.approval;
+        host->access_peer_count = acc.peer_count < TR_ACCESS_MAX_PEERS ? acc.peer_count : TR_ACCESS_MAX_PEERS;
+        for (int i = 0; i < host->access_peer_count; ++i) {
+            snprintf(host->access_peers[i], TR_ACCESS_PEER_MAX, "%s", acc.peers[i]);
+        }
+        if (acc.password[0]) {
+            snprintf(host->access_password, sizeof(host->access_password), "%s", acc.password);
+            if (acc.token[0]) {
+                snprintf(host->access_token, sizeof(host->access_token), "%s", acc.token);
+            } else {
+                tr_host_generate_random_hex(host->access_token, 16);
+            }
+        }
     }
     if (cfg->direct_token && cfg->direct_token[0]) {
         snprintf(host->direct_token, sizeof(host->direct_token), "%s", cfg->direct_token);

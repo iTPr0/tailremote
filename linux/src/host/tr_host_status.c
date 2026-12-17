@@ -60,6 +60,31 @@ static char *build_status_json(tr_host_t *host, const tailhttp_req_t *req, bool 
 
     tr_jb_kv_bool(&jb, "sameDevice", local && !host->cfg.allow_local_offer);
     tr_jb_kv_bool(&jb, "localSettings", local);
+    tr_jb_kv_bool(&jb, "accessPasswordSet", host->access_password[0] != '\0');
+    tr_jb_kv_bool(&jb, "accessApproval", host->access_approval);
+    if (local) {
+        const uint64_t now = tr_host_now_ms();
+        bool any_pending = false;
+        for (int i = 0; i < TR_MAX_ACCESS_PENDING; ++i) {
+            if (host->access_pending_id[i][0] &&
+                now - host->access_pending_since[i] <= 120000ULL) {
+                any_pending = true;
+                break;
+            }
+        }
+        if (any_pending) {
+            tr_jb_kv_arr_begin(&jb, "accessRequests");
+            for (int i = 0; i < TR_MAX_ACCESS_PENDING; ++i) {
+                if (!host->access_pending_id[i][0]) continue;
+                if (now - host->access_pending_since[i] > 120000ULL) continue;
+                tr_jb_obj_begin(&jb);
+                tr_jb_kv_str(&jb, "id", host->access_pending_id[i]);
+                tr_jb_kv_str(&jb, "ip", host->access_pending_ip[i]);
+                tr_jb_obj_end(&jb);
+            }
+            tr_jb_arr_end(&jb);
+        }
+    }
 
     tr_jb_kv_arr_begin(&jb, "displays");
     for (int i = 0; i < disp_count; ++i) {

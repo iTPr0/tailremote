@@ -123,6 +123,7 @@ if(MSVC)
 endif()
 
 add_library(host STATIC
+  host/AccessAuth.cpp
   host/DisplayModes.cpp
   host/transfer/DropTargetProbe.cpp
   host/Host.cpp

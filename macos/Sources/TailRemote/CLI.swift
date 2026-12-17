@@ -5,7 +5,7 @@ import Foundation
 /// Invoked when the executable receives a known subcommand (e.g. `tailremote status`).
 enum TailRemoteCLI {
     private static let subcommands = [
-        "start", "stop", "url", "status", "update", "display", "direct", "wake", "help", "--help", "-h"
+        "start", "stop", "url", "status", "update", "display", "direct", "wake", "password", "approval", "help", "--help", "-h"
     ]
 
     static func shouldHandle(_ args: [String]) -> Bool {
@@ -57,6 +57,10 @@ enum TailRemoteCLI {
             code = runDirect(args: rest)
         case "wake":
             code = runWake(args: rest)
+        case "password":
+            code = runPassword(args: rest)
+        case "approval":
+            code = runApproval(args: rest)
         default:
             printHelp()
             code = 2
@@ -82,6 +86,10 @@ enum TailRemoteCLI {
           tailremote direct off              Disable Direct Network listener
           tailremote direct rotate-token     Generate a new Direct Network access token
           tailremote wake <peer|mac>         Send Wake-on-LAN packet to an offline peer or MAC
+          tailremote password [set <pwd>|clear]
+                                             Require a password for remote viewers
+          tailremote approval [on|off|status|devices]
+                                             Require host approval for each remote connection
           tailremote --help                  Show this help message
 
         Troubleshooting & agent guide: https://tailremote.com/SKILL.md
@@ -427,6 +435,108 @@ enum TailRemoteCLI {
             return 0
         }
         return fail("Could not send Wake-on-LAN packet.")
+    }
+
+    private static func runPassword(args: [String]) -> Int32 {
+        let action = args.first ?? "status"
+        if action == "status" || action == "--help" || action == "-h" {
+            guard let status = fetchStatus() else {
+                return fail("TailRemote is not running. Run `tailremote start` first.")
+            }
+            let set = (status["accessPasswordSet"] as? Bool) == true
+            out("Access password: \(set ? "set" : "not set")")
+            return 0
+        }
+        guard action == "set" || action == "clear" else {
+            return fail("Usage: tailremote password set <password> | clear | status")
+        }
+        let raw: String
+        if action == "set" {
+            guard args.count >= 2 else {
+                return fail("Usage: tailremote password set <password>")
+            }
+            raw = args.dropFirst().joined(separator: " ")
+        } else {
+            raw = ""
+        }
+        let password: String
+        do {
+            password = try AccessAuthConfig.validatedPassword(raw)
+        } catch let error as PlatformError {
+            return fail(error.localizedDescription)
+        } catch {
+            return fail(error.localizedDescription)
+        }
+
+        var next = AccessAuthConfig()
+        next.password = password
+        if !password.isEmpty { next.token = DirectNetworkConfig.generateToken() }
+
+        let payload: [String: Any] = ["password": password]
+        let result = localRequest(method: "POST", path: "/api/access", body: payload, timeout: 10)
+        switch result {
+        case .notRunning:
+            do {
+                try SettingsStore.saveAccessAuth(next)
+            } catch {
+                return fail(error.localizedDescription)
+            }
+            out("Access password: \(password.isEmpty ? "cleared" : "set") (takes effect on next `tailremote start`)")
+            return 0
+        case .transportError(let message):
+            return fail(message)
+        case .response(let code, let data):
+            guard code == 200, let data,
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                return fail(extractError(data) ?? "Could not update access password.")
+            }
+            let set = (obj["accessPasswordSet"] as? Bool) == true
+            out("Access password: \(set ? "set" : "cleared")")
+            return 0
+        }
+    }
+
+    private static func runApproval(args: [String]) -> Int32 {
+        let action = args.first ?? "status"
+        if action == "status" || action == "devices" || action == "--help" || action == "-h" {
+            var enabled = SettingsStore.loadAccessApproval()
+            if let status = fetchStatus(), let live = status["accessApproval"] as? Bool {
+                enabled = live
+            }
+            out("Access approval: \(enabled ? "on" : "off")")
+            if action == "devices" {
+                let peers = SettingsStore.loadApprovedPeers()
+                if peers.isEmpty {
+                    out("Approved devices: none")
+                } else {
+                    out("Approved devices:")
+                    for peer in peers { out("  - \(peer)") }
+                }
+            }
+            return 0
+        }
+        guard action == "on" || action == "off" else {
+            return fail("Usage: tailremote approval [on|off|status|devices]")
+        }
+        let enable = action == "on"
+        let payload: [String: Any] = ["enabled": enable]
+        let result = localRequest(method: "POST", path: "/api/access/approval", body: payload, timeout: 10)
+        switch result {
+        case .notRunning:
+            SettingsStore.saveAccessApproval(enable)
+            out("Access approval: \(enable ? "on" : "off") (takes effect on next `tailremote start`)")
+            return 0
+        case .transportError(let message):
+            return fail(message)
+        case .response(let code, let data):
+            guard code == 200, let data,
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  (obj["ok"] as? Bool) == true else {
+                return fail(extractError(data) ?? "Could not update access approval.")
+            }
+            out("Access approval: \(enable ? "on" : "off")")
+            return 0
+        }
     }
 
     // MARK: - Helpers

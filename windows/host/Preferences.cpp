@@ -3,6 +3,7 @@
 #include <wtsapi32.h>
 #include "Json.h"
 #include "I18n.h"
+#include "AccessAuth.h"
 #include "SettingsStore.h"
 #include "Tailnet.h"
 #include "WinFs.h"
@@ -137,6 +138,20 @@ bool saveSettings(JsonVal settings, std::string* err) {
             auto v = skippedVal.str();
             if (v.empty()) root.erase("skippedUpdateVersion");
             else root.set("skippedUpdateVersion", v);
+        }, err)) {
+            return false;
+        }
+    }
+    auto accessVal = settings["accessPassword"];
+    if (accessVal.isString()) {
+        std::string pwd;
+        if (!tv::normalizeAccessPassword(accessVal.str(), &pwd, err)) return false;
+        if (!tv::saveAccessAuth(pwd, err)) return false;
+    }
+    if (auto approvalVal = settings["accessApproval"]; approvalVal.isBool()) {
+        if (!settings::update([&](MutJsonVal root) {
+            if (approvalVal.boolean()) root.set("accessApproval", true);
+            else root.erase("accessApproval");
         }, err)) {
             return false;
         }

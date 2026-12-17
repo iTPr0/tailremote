@@ -9,6 +9,7 @@
 #include "tr_input.h"
 #include "tr_json.h"
 #include "tr_omarchy.h"
+#include "tr_settings.h"
 #include "tr_tailscale.h"
 #include "transfer/tr_transfer.h"
 #include "tailrtc.h"
@@ -20,6 +21,8 @@
 #define TR_MAX_SESSIONS              8
 #define TR_MAX_DISPLAYS              16
 #define TR_MAX_AUTH_TRACK            64
+#define TR_MAX_ACCESS_PENDING        8
+#define TR_MAX_ACCESS_DENIED         16
 
 typedef struct {
     bool active;
@@ -84,6 +87,20 @@ struct tr_host {
     char hostname[128];
     const char *device_type;
     char direct_token[65];
+    char access_password[TR_ACCESS_PASSWORD_MAX + 1];
+    char access_token[65];
+    bool access_approval;
+    char access_peers[TR_ACCESS_MAX_PEERS][TR_ACCESS_PEER_MAX];
+    int access_peer_count;
+    char access_pending_id[TR_MAX_ACCESS_PENDING][TR_ACCESS_ID_MAX];
+    char access_pending_ip[TR_MAX_ACCESS_PENDING][TR_ACCESS_IP_MAX];
+    uint64_t access_pending_since[TR_MAX_ACCESS_PENDING];
+    char access_denied_ip[TR_MAX_ACCESS_DENIED][TR_ACCESS_IP_MAX];
+    uint64_t access_denied_until[TR_MAX_ACCESS_DENIED];
+    char access_pass_ip[TR_MAX_ACCESS_DENIED][TR_ACCESS_IP_MAX];
+    uint64_t access_pass_until[TR_MAX_ACCESS_DENIED];
+    char access_authpass_ip[TR_MAX_ACCESS_DENIED][TR_ACCESS_IP_MAX];
+    uint64_t access_authpass_until[TR_MAX_ACCESS_DENIED];
     char url[320];
     char headless_name[64];
     bool dynamic_headless;

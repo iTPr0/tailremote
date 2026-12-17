@@ -2,6 +2,7 @@
 #include "tr_encoder.h"
 #include "host/tr_host.h"
 #include "tr_json.h"
+#include "tr_settings.h"
 #include "tr_omarchy.h"
 #include "panel/tr_panel.h"
 #include "tr_tailscale.h"
@@ -67,6 +68,14 @@ static void print_help(void) {
         "  tailremote panel [options]  Open the native Wayland / Omarchy Hub UI\n"
         "  tailremote up [options]     Start the TailRemote host server\n"
         "  tailremote status           Show Tailscale, display, encoder, and Omarchy status\n"
+        "  tailremote password         Show access password status\n"
+        "  tailremote password set <pwd>   Require a password for remote viewers\n"
+        "  tailremote password clear       Remove the access password\n"
+        "  tailremote approval             Show device approval status\n"
+        "  tailremote approval on|off      Require approval for each remote connection\n"
+        "  tailremote approval requests    List pending access requests\n"
+        "  tailremote approval approve <id>  Approve a pending request\n"
+        "  tailremote approval deny <id>     Deny a pending request\n"
         "  tailremote --version, -v    Print version\n"
         "  tailremote --help, -h       Show this help\n\n"
         "Options for 'panel':\n"
@@ -531,6 +540,435 @@ static int cmd_status(int argc, char **argv) {
     return 0;
 }
 
+static void append_json_escaped(char *buf, size_t cap, size_t *len, const char *s) {
+    for (; *s && *len + 8 < cap; ++s) {
+        unsigned char c = (unsigned char)*s;
+        const char *esc = NULL;
+        char tmp[8];
+        switch (c) {
+            case '"':  esc = "\\\""; break;
+            case '\\': esc = "\\\\"; break;
+            case '\n': esc = "\\n"; break;
+            case '\r': esc = "\\r"; break;
+            case '\t': esc = "\\t"; break;
+            default:
+                if (c < 0x20) {
+                    snprintf(tmp, sizeof(tmp), "\\u%04x", c);
+                    esc = tmp;
+                }
+                break;
+        }
+        if (esc) {
+            size_t el = strlen(esc);
+            memcpy(buf + *len, esc, el);
+            *len += el;
+        } else {
+            buf[(*len)++] = (char)c;
+        }
+    }
+    buf[*len] = '\0';
+}
+
+static void gen_access_token_hex(char *out, size_t cap) {
+    static const char hex[] = "0123456789abcdef";
+    unsigned char b[16];
+    size_t got = 0;
+    FILE *f = fopen("/dev/urandom", "rb");
+    if (f) {
+        got = fread(b, 1, sizeof(b), f);
+        fclose(f);
+    }
+    if (got != sizeof(b)) {
+        for (size_t i = 0; i < sizeof(b); ++i) {
+            b[i] = (unsigned char)((rand() << 8) ^ rand());
+        }
+    }
+    size_t o = 0;
+    for (size_t i = 0; i < sizeof(b) && o + 1 < cap; ++i) {
+        out[o++] = hex[b[i] >> 4];
+        out[o++] = hex[b[i] & 0x0f];
+    }
+    out[o < cap ? o : cap - 1] = '\0';
+}
+
+static tr_jv_t *local_api_post_json(uint16_t port, const char *path, const char *json_body,
+                                    status_query_err_t *err_out, int *code_out) {
+    if (err_out) *err_out = STATUS_Q_BAD_RESPONSE;
+    if (code_out) *code_out = 0;
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) return NULL;
+
+    struct timeval tv_conn = { .tv_sec = 0, .tv_usec = 500000 };
+    struct timeval tv_recv = { .tv_sec = 3, .tv_usec = 0 };
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv_conn, sizeof(tv_conn));
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv_recv, sizeof(tv_recv));
+
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(port);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+    if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+        int e = errno;
+        close(fd);
+        if (err_out) {
+            *err_out = (e == ECONNREFUSED || e == ENOENT) ? STATUS_Q_NOT_RUNNING : STATUS_Q_TIMEOUT;
+        }
+        return NULL;
+    }
+
+    size_t blen = strlen(json_body);
+    size_t rcap = 512 + blen;
+    char *req = (char *)malloc(rcap);
+    if (!req) {
+        close(fd);
+        return NULL;
+    }
+    int rlen = snprintf(req, rcap,
+                        "POST %s HTTP/1.0\r\n"
+                        "Host: 127.0.0.1:%u\r\n"
+                        "Origin: http://127.0.0.1:%u\r\n"
+                        "Content-Type: application/json\r\n"
+                        "Content-Length: %zu\r\n"
+                        "Connection: close\r\n\r\n%s",
+                        path, (unsigned)port, (unsigned)port, blen, json_body);
+    if (rlen <= 0 || (size_t)rlen >= rcap) {
+        free(req);
+        close(fd);
+        return NULL;
+    }
+
+    size_t sent = 0;
+    while (sent < (size_t)rlen) {
+        ssize_t n = send(fd, req + sent, (size_t)rlen - sent, 0);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            free(req);
+            close(fd);
+            return NULL;
+        }
+        sent += (size_t)n;
+    }
+    free(req);
+
+    const size_t cap = 65536;
+    char *buf = (char *)malloc(cap);
+    if (!buf) {
+        close(fd);
+        return NULL;
+    }
+    size_t total = 0;
+    bool timed_out = false;
+    while (total + 1 < cap) {
+        ssize_t n = recv(fd, buf + total, cap - 1 - total, 0);
+        if (n < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK || errno == ETIMEDOUT) timed_out = true;
+            break;
+        }
+        if (n == 0) break;
+        total += (size_t)n;
+    }
+    close(fd);
+    buf[total] = '\0';
+
+    if (timed_out) {
+        free(buf);
+        if (err_out) *err_out = STATUS_Q_TIMEOUT;
+        return NULL;
+    }
+    if (strncmp(buf, "HTTP/1.", 7) != 0) {
+        free(buf);
+        return NULL;
+    }
+    const char *sp = strchr(buf, ' ');
+    int code = sp ? atoi(sp + 1) : 0;
+    if (code_out) *code_out = code;
+
+    const char *body = strstr(buf, "\r\n\r\n");
+    if (!body) {
+        free(buf);
+        return NULL;
+    }
+    body += 4;
+    tr_jv_t *root = tr_json_parse(body, strlen(body));
+    free(buf);
+    if (err_out) *err_out = STATUS_Q_OK;
+    return root;
+}
+
+static int cmd_password(int argc, char **argv) {
+    uint16_t port = 7442;
+    char *rest[32];
+    int rn = 0;
+    for (int i = 0; i < argc; ++i) {
+        if (strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
+            int v = atoi(argv[++i]);
+            if (v > 0 && v <= 65535) port = (uint16_t)v;
+        } else if (rn < 32) {
+            rest[rn++] = argv[i];
+        }
+    }
+
+    const char *action = rn > 0 ? rest[0] : "status";
+    if (strcmp(action, "status") == 0 || strcmp(action, "--help") == 0 ||
+        strcmp(action, "-h") == 0) {
+        status_query_err_t qerr = STATUS_Q_OK;
+        tr_jv_t *root = query_local_status(port, &qerr);
+        if (root) {
+            bool set = tr_jv_bool(tr_jv_get(root, "accessPasswordSet"), false);
+            printf("Access password: %s\n", set ? "set" : "not set");
+            tr_json_free(root);
+            return 0;
+        }
+        tr_access_settings_t acc;
+        tr_settings_load_access(&acc);
+        printf("Access password: %s (host %s)\n",
+               acc.password[0] ? "set" : "not set",
+               qerr == STATUS_Q_NOT_RUNNING ? "not running" : "unreachable");
+        return qerr == STATUS_Q_NOT_RUNNING ? 0 : 1;
+    }
+
+    if (strcmp(action, "set") != 0 && strcmp(action, "clear") != 0) {
+        fprintf(stderr, "Usage: tailremote password [status|set <password>|clear] [--port <N>]\n");
+        return 1;
+    }
+
+    srand((unsigned)(time(NULL) ^ (unsigned long)getpid()));
+
+    char pwd[TR_ACCESS_PASSWORD_MAX + 64];
+    pwd[0] = '\0';
+    if (strcmp(action, "set") == 0) {
+        if (rn < 2) {
+            fprintf(stderr, "Usage: tailremote password set <password>\n");
+            return 1;
+        }
+        size_t off = 0;
+        for (int i = 1; i < rn && off + 1 < sizeof(pwd); ++i) {
+            int n = snprintf(pwd + off, sizeof(pwd) - off, "%s%s",
+                             i > 1 ? " " : "", rest[i]);
+            if (n > 0) {
+                size_t adv = (size_t)n < sizeof(pwd) - off ? (size_t)n : sizeof(pwd) - off - 1;
+                off += adv;
+            }
+        }
+        pwd[sizeof(pwd) - 1] = '\0';
+    }
+
+    char *s = pwd;
+    while (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') s++;
+    size_t plen = strlen(s);
+    while (plen > 0 && (s[plen - 1] == ' ' || s[plen - 1] == '\t' ||
+                        s[plen - 1] == '\r' || s[plen - 1] == '\n')) {
+        s[--plen] = '\0';
+    }
+
+    bool clearing = (plen == 0);
+    if (!clearing && (plen < 4 || plen > TR_ACCESS_PASSWORD_MAX)) {
+        fprintf(stderr, "Password must be between 4 and %d characters.\n", TR_ACCESS_PASSWORD_MAX);
+        return 1;
+    }
+
+    char body[TR_ACCESS_PASSWORD_MAX * 8 + 32];
+    size_t blen = 0;
+    memcpy(body, "{\"password\":\"", 13);
+    blen = 13;
+    if (!clearing) append_json_escaped(body, sizeof(body), &blen, s);
+    memcpy(body + blen, "\"}", 2);
+    blen += 2;
+    body[blen] = '\0';
+
+    status_query_err_t qerr = STATUS_Q_OK;
+    int code = 0;
+    tr_jv_t *resp = local_api_post_json(port, "/api/access", body, &qerr, &code);
+    if (!resp) {
+        if (qerr == STATUS_Q_NOT_RUNNING) {
+            tr_access_settings_t acc;
+            tr_settings_load_access(&acc);
+            acc.password[0] = '\0';
+            acc.token[0] = '\0';
+            if (!clearing) {
+                snprintf(acc.password, sizeof(acc.password), "%s", s);
+                gen_access_token_hex(acc.token, sizeof(acc.token));
+            }
+            if (!tr_settings_save_access(&acc)) {
+                fprintf(stderr, "Failed to save access settings.\n");
+                return 1;
+            }
+            printf("Access password: %s (takes effect on next start)\n",
+                   clearing ? "cleared" : "set");
+            return 0;
+        }
+        fprintf(stderr, "TailRemote host unreachable on port %u.\n", (unsigned)port);
+        return 1;
+    }
+    bool ok = (code == 200) && tr_jv_bool(tr_jv_get(resp, "ok"), false);
+    bool set = tr_jv_bool(tr_jv_get(resp, "accessPasswordSet"), false);
+    tr_json_free(resp);
+    if (!ok) {
+        fprintf(stderr, "Failed to update access password.\n");
+        return 1;
+    }
+    printf("Access password: %s\n", set ? "set" : "cleared");
+    return 0;
+}
+
+static void cmd_approval_usage(void) {
+    fprintf(stderr,
+            "Usage: tailremote approval [status|devices|requests|on|off|approve <id>|deny <id>] [--port <N>]\n"
+            "  status     Show device approval state (default)\n"
+            "  devices    List approved devices\n"
+            "  requests   List pending access requests\n"
+            "  on|off     Enable or disable approval for remote connections\n"
+            "  approve <id>  Approve a pending request by id\n"
+            "  deny <id>     Deny a pending request by id\n");
+}
+
+static int cmd_approval(int argc, char **argv) {
+    uint16_t port = 7442;
+    char *rest[32];
+    int rn = 0;
+    for (int i = 0; i < argc; ++i) {
+        if (strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
+            int v = atoi(argv[++i]);
+            if (v > 0 && v <= 65535) port = (uint16_t)v;
+        } else if (rn < 32) {
+            rest[rn++] = argv[i];
+        }
+    }
+
+    const char *action = rn > 0 ? rest[0] : "status";
+    bool want_help = strcmp(action, "--help") == 0 || strcmp(action, "-h") == 0;
+
+    if (strcmp(action, "approve") == 0 || strcmp(action, "deny") == 0) {
+        if (rn < 2 || !rest[1][0]) {
+            cmd_approval_usage();
+            return 1;
+        }
+        char body[TR_ACCESS_ID_MAX * 8 + 32];
+        size_t blen = 0;
+        memcpy(body, "{\"id\":\"", 8);
+        blen = 8;
+        append_json_escaped(body, sizeof(body), &blen, rest[1]);
+        memcpy(body + blen, "\"}", 2);
+        blen += 2;
+        body[blen] = '\0';
+        status_query_err_t qerr = STATUS_Q_OK;
+        int code = 0;
+        const char *path = strcmp(action, "approve") == 0 ? "/api/access/approve" : "/api/access/deny";
+        tr_jv_t *resp = local_api_post_json(port, path, body, &qerr, &code);
+        if (!resp) {
+            fprintf(stderr, "TailRemote host unreachable on port %u.\n", (unsigned)port);
+            return 1;
+        }
+        bool ok = (code == 200) && tr_jv_bool(tr_jv_get(resp, "ok"), false);
+        tr_json_free(resp);
+        if (!ok) {
+            fprintf(stderr, "Access request %s not found or already handled.\n",
+                    strcmp(action, "approve") == 0 ? "approve" : "deny");
+            return 1;
+        }
+        printf("Request %s: %s\n", rest[1],
+               strcmp(action, "approve") == 0 ? "approved (device remembered)" : "denied");
+        return 0;
+    }
+
+    if (strcmp(action, "on") == 0 || strcmp(action, "off") == 0) {
+        bool enabled = strcmp(action, "on") == 0;
+        status_query_err_t qerr = STATUS_Q_OK;
+        int code = 0;
+        char body[64];
+        snprintf(body, sizeof(body), "{\"enabled\":%s}", enabled ? "true" : "false");
+        tr_jv_t *resp = local_api_post_json(port, "/api/access/approval", body, &qerr, &code);
+        if (!resp) {
+            if (qerr == STATUS_Q_NOT_RUNNING) {
+                tr_access_settings_t acc;
+                tr_settings_load_access(&acc);
+                acc.approval = enabled;
+                if (!tr_settings_save_access(&acc)) {
+                    fprintf(stderr, "Failed to save access approval setting.\n");
+                    return 1;
+                }
+                printf("Device approval: %s (takes effect on next start)\n",
+                       enabled ? "on" : "off");
+                return 0;
+            }
+            fprintf(stderr, "TailRemote host unreachable on port %u.\n", (unsigned)port);
+            return 1;
+        }
+        bool ok = (code == 200) && tr_jv_bool(tr_jv_get(resp, "ok"), false);
+        tr_json_free(resp);
+        if (!ok) {
+            fprintf(stderr, "Failed to update device approval.\n");
+            return 1;
+        }
+        printf("Device approval: %s\n", enabled ? "on" : "off");
+        return 0;
+    }
+
+    if (want_help || strcmp(action, "status") == 0 || strcmp(action, "devices") == 0 ||
+        strcmp(action, "requests") == 0 || strcmp(action, "help") == 0) {
+        if (want_help || strcmp(action, "help") == 0) {
+            cmd_approval_usage();
+            return 0;
+        }
+        status_query_err_t qerr = STATUS_Q_OK;
+        tr_jv_t *root = query_local_status(port, &qerr);
+        bool host_running = (root != NULL);
+        bool enabled = false;
+        int pending = 0;
+        if (root) {
+            enabled = tr_jv_bool(tr_jv_get(root, "accessApproval"), false);
+            const tr_jv_t *reqs = tr_jv_get(root, "accessRequests");
+            pending = tr_jv_is_arr(reqs) ? (int)tr_jv_len(reqs) : 0;
+            if (strcmp(action, "requests") == 0) {
+                if (!tr_jv_is_arr(reqs) || tr_jv_len(reqs) == 0) {
+                    printf("No pending access requests.\n");
+                } else {
+                    for (size_t i = 0; i < tr_jv_len(reqs); ++i) {
+                        const tr_jv_t *r = tr_jv_at(reqs, i);
+                        printf("%s  %s\n",
+                               tr_jv_str(tr_jv_get(r, "ip"), "?"),
+                               tr_jv_str(tr_jv_get(r, "id"), "?"));
+                    }
+                }
+                tr_json_free(root);
+                return 0;
+            }
+            tr_json_free(root);
+        } else {
+            tr_access_settings_t acc;
+            tr_settings_load_access(&acc);
+            enabled = acc.approval;
+        }
+
+        if (strcmp(action, "devices") == 0) {
+            tr_access_settings_t acc;
+            tr_settings_load_access(&acc);
+            if (acc.peer_count == 0) {
+                printf("No approved devices.\n");
+            } else {
+                for (int i = 0; i < acc.peer_count; ++i) {
+                    printf("%s\n", acc.peers[i]);
+                }
+            }
+            return 0;
+        }
+
+        printf("Device approval: %s\n", enabled ? "on" : "off");
+        if (pending > 0) {
+            printf("Pending requests: %d (see 'tailremote approval requests')\n", pending);
+        }
+        if (!host_running && qerr == STATUS_Q_NOT_RUNNING) {
+            printf("(host not running; showing saved setting)\n");
+        }
+        return 0;
+    }
+
+    cmd_approval_usage();
+    return 1;
+}
+
 static int cmd_up(int argc, char **argv) {
     tr_host_config_t cfg;
     memset(&cfg, 0, sizeof(cfg));
@@ -702,6 +1140,12 @@ int main(int argc, char **argv) {
     }
     if (strcmp(argv[1], "status") == 0) {
         return cmd_status(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "password") == 0) {
+        return cmd_password(argc - 2, argv + 2);
+    }
+    if (strcmp(argv[1], "approval") == 0) {
+        return cmd_approval(argc - 2, argv + 2);
     }
     if (strcmp(argv[1], "panel") == 0) {
         return cmd_panel(argc - 2, argv + 2);

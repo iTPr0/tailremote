@@ -129,7 +129,10 @@ constexpr Table kEn = {
     "Virtual Display Error",
     "Could not set up virtual display: {error}",
     "Direct network couldn’t start on this port.",
-    "Tailscale connection hit an unexpected issue."
+    "Tailscale connection hit an unexpected issue.",
+    "Access Request",
+    "{ip} is requesting access to this PC.\nApprove this device?",
+    "A device is requesting access. Open TailRemote to approve or deny."
 };
 
 constexpr Table kZhHans = {

@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { api, bypassAuthOnce } from './api.js';
 import { getLanguage, t } from './i18n.js';
 import { formatNetworkPath } from './panels.js';
 
@@ -508,6 +508,8 @@ export function initOverlay({
     $('authError').textContent = message;
     $('authError').hidden = !message;
     $('authSubmit').disabled = false;
+    const requestAccess = $('requestAccessBtn');
+    if (requestAccess) requestAccess.hidden = !getHost()?.accessApproval;
     setTimeout(() => $('authToken').focus(), 0);
   };
 
@@ -529,6 +531,15 @@ export function initOverlay({
     stage.style.cursor = '';
     setTouchCursorShape('default');
   };
+
+  const requestAccessBtn = $('requestAccessBtn');
+  if (requestAccessBtn) {
+    requestAccessBtn.onclick = () => {
+      bypassAuthOnce();
+      $('authForm').hidden = true;
+      load();
+    };
+  }
 
   $('authForm').onsubmit = async (event) => {
     event.preventDefault();

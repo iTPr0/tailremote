@@ -1,5 +1,5 @@
 import { createJitterBufferController, setViewerOffer, supportsEfficientHEVC } from './codec.js';
-import { api } from './api.js';
+import { api, authIsFresh } from './api.js';
 import { t } from './i18n.js';
 import { inputSender } from './input.js';
 import {
@@ -195,6 +195,7 @@ export function initSession({
   let version = 0;
   let connectOverlayTimer;
   let autoReconnectTimer = null;
+  let approvalRetryTimer = null;
   let disconnectTimer = null;
   let autoReconnectAttempts = 0;
   let autoReconnectStartedAt = 0;
@@ -328,6 +329,8 @@ export function initSession({
   connect = async (switchDirection = false) => {
     suppressAutoReconnect = false;
     clearAutoReconnect(false);
+    clearTimeout(approvalRetryTimer);
+    approvalRetryTimer = null;
     const generation = ++version;
     const hadPicture = Boolean(video.srcObject && video.videoWidth > 0 && $('connection').hidden);
     clearTimeout(connectOverlayTimer);
@@ -341,6 +344,10 @@ export function initSession({
     const display = getDisplay();
     const prefs = getPrefs();
     if (!display || !prefs) return;
+    if (host.accessPasswordSet && !authIsFresh()) {
+      showAuth();
+      return;
+    }
     claimTab(display.id);
     if (hadPicture) {
       connectOverlayTimer = setTimeout(() => {
@@ -680,6 +687,17 @@ export function initSession({
         suppressAutoReconnect = true;
         clearAutoReconnect(true);
         showAuth();
+      } else if (error.approvalPending) {
+        showConnection(t('conn.waitingApproval'), false);
+        clearTimeout(approvalRetryTimer);
+        approvalRetryTimer = setTimeout(() => {
+          approvalRetryTimer = null;
+          if (generation === version && !hostUpdating && !suppressAutoReconnect && getDisplay()) connect();
+        }, 3000);
+      } else if (error.approvalDenied) {
+        suppressAutoReconnect = true;
+        clearAutoReconnect(true);
+        showConnection(t('conn.accessDenied'), true);
       } else if (error.code === 'reverse-control') {
         suppressAutoReconnect = true;
         clearAutoReconnect(true);

@@ -177,6 +177,13 @@ final class MediaEngine {
         for id in ids { close(sessionID: id) }
     }
 
+    /// Ends every non-Direct (Tailscale Serve) viewer session.
+    func endRemoteViewers() {
+        var ids: [String] = []
+        for (id, session) in sessions where !session.direct { ids.append(id) }
+        for id in ids { close(sessionID: id) }
+    }
+
     func endViewers(address: String?) {
         guard let address else { return }
         for (id, session) in sessions where session.viewer?.TailscaleIPs?.contains(address) == true {

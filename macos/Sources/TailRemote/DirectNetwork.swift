@@ -46,6 +46,31 @@ struct DirectNetworkConfig: Equatable, Sendable {
     }
 }
 
+/// Optional password required from remote (Tailscale Serve) viewers.
+/// Stored in settings.json as "accessPassword" + a random "accessToken"
+/// bearer value handed out via an HttpOnly cookie after login.
+struct AccessAuthConfig: Equatable, Sendable {
+    static let minPasswordLength = 4
+    static let maxPasswordLength = 256
+    static let cookieName = "tr_access"
+
+    var password: String = ""
+    var token: String = ""
+
+    /// Trims and validates a candidate password. Empty input clears protection.
+    static func validatedPassword(_ raw: String) throws -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return "" }
+        guard trimmed.count >= minPasswordLength else {
+            throw PlatformError("Access password must be at least \(minPasswordLength) characters (empty disables protection).", status: 400)
+        }
+        guard trimmed.count <= maxPasswordLength else {
+            throw PlatformError("Access password is too long (max \(maxPasswordLength) characters).", status: 400)
+        }
+        return trimmed
+    }
+}
+
 struct DirectNetworkInterface: Equatable, Sendable {
     let name: String
     let address: String
@@ -253,6 +278,56 @@ enum SettingsStore {
             } else {
                 root.removeValue(forKey: "skippedUpdateVersion")
             }
+        }
+    }
+
+    static func loadAccessAuth(from url: URL = defaultURL) -> AccessAuthConfig {
+        let dict = readDictionary(from: url)
+        var cfg = AccessAuthConfig()
+        cfg.password = dict["accessPassword"] as? String ?? ""
+        cfg.token = dict["accessToken"] as? String ?? ""
+        if cfg.password.isEmpty { cfg.token = "" }
+        return cfg
+    }
+
+    static func saveAccessAuth(_ cfg: AccessAuthConfig, to url: URL = defaultURL) throws {
+        try update(at: url) { root in
+            if cfg.password.isEmpty {
+                root.removeValue(forKey: "accessPassword")
+                root.removeValue(forKey: "accessToken")
+            } else {
+                root["accessPassword"] = cfg.password
+                root["accessToken"] = cfg.token
+            }
+        }
+    }
+
+    static func loadAccessApproval(from url: URL = defaultURL) -> Bool {
+        readDictionary(from: url)["accessApproval"] as? Bool == true
+    }
+
+    static func saveAccessApproval(_ enabled: Bool, to url: URL = defaultURL) {
+        try? update(at: url) { root in
+            if enabled {
+                root["accessApproval"] = true
+            } else {
+                root.removeValue(forKey: "accessApproval")
+            }
+        }
+    }
+
+    static func loadApprovedPeers(from url: URL = defaultURL) -> [String] {
+        (readDictionary(from: url)["accessApprovedPeers"] as? [Any])?.compactMap { $0 as? String } ?? []
+    }
+
+    static func addApprovedPeer(_ ip: String, to url: URL = defaultURL) throws {
+        guard !ip.isEmpty else { return }
+        var peers = loadApprovedPeers(from: url)
+        guard !peers.contains(ip) else { return }
+        if peers.count >= 64 { peers.removeFirst() }
+        peers.append(ip)
+        try update(at: url) { root in
+            root["accessApprovedPeers"] = peers
         }
     }
 

@@ -137,6 +137,11 @@ enum class Key {
     AiDirectFailed,
     AiTailscaleFailed,
 
+    // Access approval prompt
+    ApprovalRequestTitle,
+    ApprovalRequestBodyFmt, // "{ip} is requesting access to this PC.\nApprove this device?"
+    ApprovalNotifyBody,     // tray balloon when a device requests access
+
     Count
 };
 

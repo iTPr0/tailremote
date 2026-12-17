@@ -2,6 +2,7 @@
 #include "HostInternal.h"
 #include "WinFs.h"
 #include <iphlpapi.h>
+#include <objbase.h>
 #include <tlhelp32.h>
 #include <winsvc.h>
 #include <algorithm>
@@ -29,21 +30,27 @@ std::string peerIP(const Req& req) {
 std::string directPeerIP(const Req& req) {
     return req.remote_addr.empty() ? "unknown" : req.remote_addr;
 }
-bool isDirectCookieValid(const Req& req, const std::string& token) {
-    if (token.empty() || !req.has_header("Cookie")) return false;
+std::string cookieValue(const Req& req, std::string_view name) {
+    if (!req.has_header("Cookie")) return {};
     std::string header = req.get_header_value("Cookie");
     size_t pos = 0;
     while (pos <= header.size()) {
         size_t semi = header.find(';', pos);
         std::string part = trim(header.substr(pos, semi == std::string::npos ? std::string::npos : semi - pos));
         auto eq = part.find('=');
-        if (eq != std::string::npos && part.substr(0, eq) == "tr_direct") {
-            return constantTimeEqual(part.substr(eq + 1), token);
+        if (eq != std::string::npos && part.substr(0, eq) == name) {
+            return part.substr(eq + 1);
         }
         if (semi == std::string::npos) break;
         pos = semi + 1;
     }
-    return false;
+    return {};
+}
+bool isDirectCookieValid(const Req& req, const std::string& token) {
+    return !token.empty() && constantTimeEqual(cookieValue(req, "tr_direct"), token);
+}
+bool isAccessCookieValid(const Req& req, const std::string& token) {
+    return !token.empty() && constantTimeEqual(cookieValue(req, "tr_access"), token);
 }
 
 namespace {
@@ -59,6 +66,9 @@ std::string makeDirectCookie(const std::string& token, bool secure) {
     std::string c = "tr_direct=" + token + "; HttpOnly; SameSite=Lax; Path=/";
     if (secure) c += "; Secure";
     return c;
+}
+std::string makeAccessCookie(const std::string& token) {
+    return "tr_access=" + token + "; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=2592000";
 }
 bool isLoopbackPeerSystemTailscaled(int clientPort, int serverPort) {
     if (clientPort <= 0 || clientPort > 65535 || serverPort <= 0 || serverPort > 65535) return false;
@@ -169,7 +179,9 @@ bool checkBodyLimit(const Req& r, Res& res) {
 } // namespace
 
 void registerTailnetAuth(http::Server& server, const bool& test, const int& port,
-                         const std::function<bool(const Req&)>& local, std::mutex& mutex, const Tailnet& net) {
+                         const std::function<bool(const Req&)>& local, std::mutex& mutex, const Tailnet& net,
+                         AuthFailures& accessFailures,
+                         const std::function<std::pair<std::string, std::string>()>& accessAuth) {
     server.set_pre_routing_handler([&](const Req& r, Res& res) {
         bool hostLocal = local(r);
         auto host = r.get_header_value("Host");
@@ -198,7 +210,83 @@ void registerTailnetAuth(http::Server& server, const bool& test, const int& port
         if (!checkBodyLimit(r, res)) {
             return http::Server::HandlerResponse::Handled;
         }
+
+        // Optional access password for remote (Tailscale Serve) viewers.
+        // Local panel requests and static assets stay open; /api/* requires
+        // the tr_access cookie issued by POST /api/auth.
+        const auto access = accessAuth();
+        if (!access.first.empty() && !hostLocal) {
+            if (r.path.starts_with("/api/") && r.path != "/api/auth" &&
+                !isAccessCookieValid(r, access.second)) {
+                replyAuthError(res, "Authentication required.", 401);
+                return http::Server::HandlerResponse::Handled;
+            }
+        }
         return http::Server::HandlerResponse::Unhandled;
+    });
+}
+
+void registerAccessAuthRoute(http::Server& srv, std::mutex& mutex, AuthFailures& accessFailures,
+                             const std::function<std::pair<std::string, std::string>()>& accessAuth,
+                             AccessApprovalState* approvals) {
+    srv.Post("/api/auth", [&, approvals](const Req& r, Res& res) {
+        const auto access = accessAuth();
+        if (access.first.empty()) {
+            replyError(res, "Access password is not set.", 403);
+            return;
+        }
+        const auto now = Clock::now();
+        std::string peer = peerIP(r);
+        if (peer.empty()) peer = directPeerIP(r);
+        auto bodyDoc = JsonDoc::parse(r.body);
+        auto body = bodyDoc.root();
+        const bool validBody = body.isObject() && body["token"].isString();
+        std::string candidate = validBody ? trim(body.str("token")) : std::string{};
+        int authOutcome = 0; // 0 = wrong, 1 = ok, 2 = rate limited, 3 = bad body
+        {
+            std::lock_guard lock(mutex);
+            auto& list = accessFailures[peer];
+            std::erase_if(list, [&](const auto& t) { return now - t >= std::chrono::seconds(60); });
+            if (list.size() >= 5) {
+                authOutcome = 2;
+            } else if (!validBody) {
+                if (list.empty()) accessFailures.erase(peer);
+                authOutcome = 3;
+            } else if (constantTimeEqual(candidate, access.first)) {
+                accessFailures.erase(peer);
+                authOutcome = 1;
+            } else {
+                list.push_back(now);
+                authOutcome = 0;
+            }
+        }
+        if (authOutcome == 2) {
+            replyAuthError(res, "Too many failed attempts. Try again in a minute.", 429);
+            return;
+        }
+        if (authOutcome == 3) {
+            replyAuthError(res, "Enter the access password to connect.", 400);
+            return;
+        }
+        if (authOutcome == 0) {
+            replyAuthError(res, "Incorrect access password.", 401);
+            return;
+        }
+        if (approvals && !peer.empty()) {
+            std::lock_guard alock(approvals->mu);
+            const auto now = Clock::now();
+            for (auto it = approvals->connectPassUntil.begin();
+                 it != approvals->connectPassUntil.end();) {
+                if (now >= it->second) it = approvals->connectPassUntil.erase(it);
+                else ++it;
+            }
+            approvals->connectPassUntil[peer] = now + std::chrono::seconds(1);
+        }
+        (void)0;
+        res.set_header("Set-Cookie", makeAccessCookie(access.second));
+        auto okDoc = MutJsonDoc::object();
+        okDoc.root().set("ok", true);
+        reply(res, okDoc, 200);
     });
 }
 
@@ -357,5 +445,145 @@ void expireAuthFailures(std::mutex& mutex, AuthFailures& authFailures) {
         if (it->second.empty()) it = authFailures.erase(it);
         else ++it;
     }
+}
+
+namespace {
+std::string newApprovalId() {
+    GUID value{};
+    if (FAILED(CoCreateGuid(&value))) return {};
+    wchar_t str[40]{};
+    StringFromGUID2(value, str, 40);
+    std::string out;
+    for (auto c : std::wstring_view(str).substr(1, 36)) out += char(c);
+    return out;
+}
+constexpr auto kApprovalPendingWindow = std::chrono::seconds(120);
+constexpr auto kApprovalPassWindow = std::chrono::seconds(20);
+
+void pruneApprovalsLocked(AccessApprovalState& state, Clock::time_point now) {
+    auto& pend = state.pending;
+    pend.erase(std::remove_if(pend.begin(), pend.end(),
+                              [&](const auto& p) { return now - p.created > kApprovalPendingWindow; }),
+               pend.end());
+    for (auto it = state.deniedUntil.begin(); it != state.deniedUntil.end();) {
+        if (now >= it->second) it = state.deniedUntil.erase(it);
+        else ++it;
+    }
+    for (auto it = state.passUntil.begin(); it != state.passUntil.end();) {
+        if (now >= it->second) it = state.passUntil.erase(it);
+        else ++it;
+    }
+    for (auto it = state.connectPassUntil.begin(); it != state.connectPassUntil.end();) {
+        if (now >= it->second) it = state.connectPassUntil.erase(it);
+        else ++it;
+    }
+}
+} // namespace
+
+bool accessApprovalGate(const Req& r, const std::string& owner, bool isDirect,
+                        const std::function<bool(const Req&)>& local,
+                        const AccessAuthConfig& accessCfg, AccessApprovalState& state, Res& res) {
+    if (isDirect || local(r) || owner.empty()) {
+        return true;
+    }
+    {
+        std::lock_guard lock(state.mu);
+        pruneApprovalsLocked(state, Clock::now());
+        if (!accessCfg.password.empty()) {
+            auto it = state.connectPassUntil.find(owner);
+            if (it != state.connectPassUntil.end() && Clock::now() < it->second) {
+                // Fresh password auth: the passcode is enough, skip approval.
+                return true;
+            }
+        }
+    }
+    if (!accessCfg.approval) {
+        if (!accessCfg.password.empty()) {
+            replyAuthError(res, "Authentication required.", 401);
+            return false;
+        }
+        return true;
+    }
+    const auto now = Clock::now();
+    AccessApprovalRequest created;
+    {
+        std::lock_guard lock(state.mu);
+        pruneApprovalsLocked(state, now);
+        auto pass = state.passUntil.find(owner);
+        if (pass != state.passUntil.end() && now < pass->second) {
+            return true;
+        }
+        for (const auto& p : state.pending) {
+            if (p.ip == owner) {
+                auto doc = MutJsonDoc::object();
+                doc.root().set("approvalPending", true).set("requestId", p.id);
+                reply(res, doc, 202);
+                return false;
+            }
+        }
+        auto denied = state.deniedUntil.find(owner);
+        if (denied != state.deniedUntil.end() && now < denied->second) {
+            auto doc = MutJsonDoc::object();
+            doc.root().set("approvalDenied", true);
+            reply(res, doc, 403);
+            return false;
+        }
+        created.id = newApprovalId();
+        if (created.id.empty()) {
+            replyError(res, "Could not create approval request.", 500);
+            return false;
+        }
+        created.ip = owner;
+        created.created = now;
+        state.pending.push_back(created);
+    }
+    if (state.onRequest) state.onRequest(created);
+    auto doc = MutJsonDoc::object();
+    doc.root().set("approvalPending", true).set("requestId", created.id);
+    reply(res, doc, 202);
+    return false;
+}
+
+bool accessApproveRequest(const std::string& id, AccessApprovalState& state, std::string* err) {
+    std::string ip;
+    {
+        std::lock_guard lock(state.mu);
+        auto it = std::find_if(state.pending.begin(), state.pending.end(),
+                               [&](const auto& p) { return p.id == id; });
+        if (it == state.pending.end()) {
+            if (err) *err = "Access request not found or already handled.";
+            return false;
+        }
+        ip = it->ip;
+        state.pending.erase(it);
+        state.deniedUntil.erase(ip);
+        state.passUntil[ip] = Clock::now() + kApprovalPassWindow;
+        state.connectPassUntil[ip] = Clock::now() + kApprovalPassWindow;
+    }
+    return addApprovedPeer(ip, err);
+}
+
+bool accessDenyRequest(const std::string& id, AccessApprovalState& state) {
+    std::lock_guard lock(state.mu);
+    auto it = std::find_if(state.pending.begin(), state.pending.end(),
+                           [&](const auto& p) { return p.id == id; });
+    if (it == state.pending.end()) return false;
+    state.deniedUntil[it->ip] = Clock::now() + kApprovalPendingWindow;
+    state.passUntil.erase(it->ip);
+    state.pending.erase(it);
+    return true;
+}
+
+bool accessRequestIsPending(const std::string& id, AccessApprovalState& state) {
+    std::lock_guard lock(state.mu);
+    pruneApprovalsLocked(state, Clock::now());
+    return std::any_of(state.pending.begin(), state.pending.end(),
+                       [&](const auto& p) { return p.id == id; });
+}
+
+std::vector<AccessApprovalRequest> accessPendingRequests(AccessApprovalState& state) {
+    std::lock_guard lock(state.mu);
+    pruneApprovalsLocked(state, Clock::now());
+    return state.pending;
 }
 } // namespace tv::host_detail
