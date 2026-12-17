@@ -10,7 +10,6 @@ std::vector<Control> controls(FirstPeer);
 int hovered = 0, pressedControl = 0, focused = 0;
 int pressedPeerRelay = -1;
 int pressedPeerName = -1;
-static int hoveredPeerName = -1;
 std::wstring copiedPeerDns;
 bool keyboardFocus = false;
 float tabAnim = 0;
@@ -71,25 +70,6 @@ static int hitPeerName(POINT pt) {
     return -1;
 }
 
-static void syncPeerNameTooltip(int idx) {
-    if (!tooltipHwnd)
-        return;
-    if (idx == hoveredPeerName && idx < 0)
-        return;
-    hoveredPeerName = idx;
-    TOOLINFOW tool{sizeof tool};
-    tool.hwnd = window;
-    tool.uId = kPeerNameTooltipId;
-    if (idx >= 0 && size_t(idx) < peers.size() && !peers[idx].url.empty()) {
-        tool.rect = peerNameRect(size_t(idx));
-        SendMessageW(tooltipHwnd, TTM_NEWTOOLRECTW, 0, LPARAM(&tool));
-        updateTooltipText(int(kPeerNameTooltipId), peers[idx].url);
-    } else {
-        SendMessageW(tooltipHwnd, TTM_NEWTOOLRECTW, 0, LPARAM(&tool));
-        updateTooltipText(int(kPeerNameTooltipId), L"");
-    }
-}
-
 void openTroubleshootingDocs() {
     const wchar_t *path = L"/docs#troubleshooting";
     if (model.language == "zh-Hans") path = L"/zh/docs#troubleshooting";
@@ -131,7 +111,7 @@ static LRESULT onCreate(HWND w) {
     DwmExtendFrameIntoClientArea(w, &margins);
     tooltipHwnd = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_ALWAYSTIP,
                                   0, 0, 0, 0, w, nullptr, GetModuleHandleW(nullptr), nullptr);
-    for (int id : {int(RemoteUnlock), int(DirPortPill), int(DirResetBtn), int(FooterVersion), int(kPeerNameTooltipId)}) {
+    for (int id : {int(RemoteUnlock), int(DirPortPill), int(DirResetBtn), int(FooterVersion)}) {
         TOOLINFOW tool{sizeof tool};
         tool.uFlags = TTF_SUBCLASS;
         tool.hwnd = w;
@@ -254,7 +234,6 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             hovered = id;
             InvalidateRect(w, nullptr, FALSE);
         }
-        syncPeerNameTooltip(hitPeerName(pt));
         TRACKMOUSEEVENT track{sizeof track, TME_LEAVE, w};
         TrackMouseEvent(&track);
         return 0;
@@ -272,7 +251,6 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
     }
     case WM_MOUSELEAVE:
         hovered = 0;
-        syncPeerNameTooltip(-1);
         InvalidateRect(w, nullptr, FALSE);
         return 0;
     case WM_LBUTTONDOWN:

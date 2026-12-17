@@ -16,7 +16,6 @@ extern int hovered, pressedControl, focused;
 extern int pressedPeerRelay;
 extern int pressedPeerName;
 extern std::wstring copiedPeerDns;
-constexpr UINT_PTR kPeerNameTooltipId = 9001;
 extern bool keyboardFocus;
 extern float tabAnim;
 extern HWND tooltipHwnd;
