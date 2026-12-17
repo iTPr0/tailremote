@@ -156,7 +156,7 @@ test('non-English cache hit applies synchronously with zero fetch', async () => 
   const storage = createMemoryStorage();
   const baseMod = await import(`${I18N_MODULE_URL}?case=${++caseSeq}`);
   storage.setItem(
-    `tailremote.i18n.ja.${baseMod.I18N_VERSION}`,
+    `tailremote.i18n.ja.${baseMod.I18N_VERSION}.${baseMod.PACK_CACHE_REV}`,
     JSON.stringify({ 'conn.connect': '接続', 'stage.aria': 'リモートデスクトップ' }),
   );
 
@@ -220,7 +220,7 @@ test('non-English cache miss renders English immediately, fetches pack, caches, 
       assert.equal(dom.elStage.attrs['aria-label'], '远程桌面');
       assert.deepEqual(changes, ['zh-Hans']);
 
-      const cached = JSON.parse(storage.getItem(`tailremote.i18n.zh-Hans.${mod.I18N_VERSION}`));
+      const cached = JSON.parse(storage.getItem(`tailremote.i18n.zh-Hans.${mod.I18N_VERSION}.${mod.PACK_CACHE_REV}`));
       assert.equal(cached['conn.connect'], '连接');
     },
   );
@@ -230,7 +230,7 @@ test('stale-hash cache is ignored and evicted on fresh fetch while keeping other
   const baseMod = await import(`${I18N_MODULE_URL}?case=${++caseSeq}`);
   const storage = createMemoryStorage({
     'tailremote.i18n.ja.000000000000': JSON.stringify({ 'conn.connect': '古い' }),
-    [`tailremote.i18n.ko.${baseMod.I18N_VERSION}`]: JSON.stringify({ 'conn.connect': '연결' }),
+    [`tailremote.i18n.ko.${baseMod.I18N_VERSION}.${baseMod.PACK_CACHE_REV}`]: JSON.stringify({ 'conn.connect': '연결' }),
   });
 
   await withEnv(
@@ -248,8 +248,8 @@ test('stale-hash cache is ignored and evicted on fresh fetch while keeping other
       assert.equal(await pending, true);
       assert.equal(dom.elConnect.textContent, '新しい接続');
       assert.equal(storage.getItem('tailremote.i18n.ja.000000000000'), null);
-      assert.ok(storage.getItem(`tailremote.i18n.ja.${mod.I18N_VERSION}`));
-      assert.ok(storage.getItem(`tailremote.i18n.ko.${mod.I18N_VERSION}`));
+      assert.ok(storage.getItem(`tailremote.i18n.ja.${mod.I18N_VERSION}.${mod.PACK_CACHE_REV}`));
+      assert.ok(storage.getItem(`tailremote.i18n.ko.${mod.I18N_VERSION}.${mod.PACK_CACHE_REV}`));
     },
   );
 });

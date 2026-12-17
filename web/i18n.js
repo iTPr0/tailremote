@@ -16,6 +16,7 @@ const SUPPORTED_SET = new Set(SUPPORTED_LOCALES);
 const DEFAULT_CDN_BASE = 'https://dl.tailremote.com/i18n';
 const DEFAULT_FETCH_TIMEOUT_MS = 4000;
 const STORAGE_PREFIX = 'tailremote.i18n.';
+export const PACK_CACHE_REV = '2';
 
 const EN_DICT = {
   "stage.aria": "Remote desktop",
@@ -188,7 +189,7 @@ let currentLang = 'en';
 let languageListenerBound = false;
 
 function storageKey(lang) {
-  return STORAGE_PREFIX + lang + '.' + I18N_VERSION;
+  return STORAGE_PREFIX + lang + '.' + I18N_VERSION + '.' + PACK_CACHE_REV;
 }
 
 function validatePack(obj) {
