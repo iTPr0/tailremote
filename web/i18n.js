@@ -329,7 +329,25 @@ export function detectBrowserLanguage() {
   return 'en';
 }
 
-currentLang = detectBrowserLanguage();
+function hostLanguageHint() {
+  try {
+    const status = globalThis.__trInitialStatus;
+    const fromStatus = status && typeof status === 'object' ? status.language : null;
+    const injected = globalThis.__TAILREMOTE_HOST_LANG__;
+    return matchSupportedLanguage(fromStatus) || matchSupportedLanguage(injected);
+  } catch {
+    return null;
+  }
+}
+
+function resolveDetectedLanguage() {
+  const browser = detectBrowserLanguage();
+  if (browser !== 'en') return browser;
+  const host = hostLanguageHint();
+  return host && host !== 'en' ? host : browser;
+}
+
+currentLang = resolveDetectedLanguage();
 if (currentLang !== 'en') {
   const cached = readCachedPack(currentLang);
   if (cached) packs[currentLang] = cached;
@@ -434,14 +452,14 @@ function applyTargetLanguage(next) {
 export function setLocale(lang) {
   if (lang === null || lang === undefined || lang === '') {
     localeOverride = null;
-    return applyTargetLanguage(detectBrowserLanguage());
+    return applyTargetLanguage(resolveDetectedLanguage());
   }
   localeOverride = normalizeLanguage(lang);
   return applyTargetLanguage(localeOverride);
 }
 
 export function initLanguage() {
-  const apply = () => applyTargetLanguage(localeOverride || detectBrowserLanguage());
+  const apply = () => applyTargetLanguage(localeOverride || resolveDetectedLanguage());
   const pending = apply();
   if (!languageListenerBound && typeof window !== 'undefined') {
     languageListenerBound = true;

@@ -11,6 +11,42 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+static void detect_ui_language(char *out, size_t cap) {
+    static const char *const envs[] = {"LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"};
+    const char *raw = NULL;
+    for (size_t i = 0; i < sizeof(envs) / sizeof(envs[0]); ++i) {
+        const char *v = getenv(envs[i]);
+        if (v && v[0] && strcmp(v, "C") != 0 && strcmp(v, "POSIX") != 0) {
+            raw = v;
+            break;
+        }
+    }
+    if (!raw) {
+        snprintf(out, cap, "en");
+        return;
+    }
+    char tag[40];
+    size_t n = 0;
+    for (; raw[n] && n + 1 < sizeof(tag); ++n) {
+        char c = raw[n];
+        if (c == '.' || c == '@') break;
+        tag[n] = (c >= 'A' && c <= 'Z') ? (char)(c + ('a' - 'A')) : c;
+    }
+    tag[n] = '\0';
+    const char *code = "en";
+    if (strncmp(tag, "zh", 2) == 0) {
+        code = (strstr(tag, "hant") || strstr(tag, "-tw") || strstr(tag, "-hk") ||
+                strstr(tag, "-mo") || strstr(tag, "_tw") || strstr(tag, "_hk") || strstr(tag, "_mo"))
+                   ? "zh-Hant" : "zh-Hans";
+    } else if (strncmp(tag, "ja", 2) == 0) code = "ja";
+    else if (strncmp(tag, "ko", 2) == 0) code = "ko";
+    else if (strncmp(tag, "de", 2) == 0) code = "de";
+    else if (strncmp(tag, "fr", 2) == 0) code = "fr";
+    else if (strncmp(tag, "es", 2) == 0) code = "es";
+    else if (strncmp(tag, "pt", 2) == 0) code = "pt";
+    snprintf(out, cap, "%s", code);
+}
+
 void tr_host_write_display_json(tr_jb_t *jb, const tr_display_t *d) {
     tr_jb_obj_begin(jb);
     tr_jb_kv_str(jb, "id", d->id);
@@ -48,7 +84,9 @@ static char *build_status_json(tr_host_t *host, const tailhttp_req_t *req, bool 
     tr_jb_kv_str(&jb, "name", host->hostname);
     tr_jb_kv_str(&jb, "platform", "linux");
     tr_jb_kv_str(&jb, "deviceType", host->device_type ? host->device_type : "desktop");
-    tr_jb_kv_str(&jb, "language", "en");
+    char ui_lang[16];
+    detect_ui_language(ui_lang, sizeof(ui_lang));
+    tr_jb_kv_str(&jb, "language", ui_lang);
     tr_jb_kv_str(&jb, "url", host->url);
     tr_jb_kv_bool(&jb, "screenRecording", disp_count > 0);
     tr_jb_kv_bool(&jb, "accessibility", true);
@@ -344,7 +382,12 @@ void tr_host_handle_index_html(tr_host_t *host, tailhttp_conn_t *conn, const tai
         return;
     }
 
-    const char *prefix = "<script>window.__trInitialStatus=";
+    char ui_lang[16];
+    detect_ui_language(ui_lang, sizeof(ui_lang));
+    char prefix_buf[160];
+    snprintf(prefix_buf, sizeof(prefix_buf),
+             "<script>window.__TAILREMOTE_HOST_LANG=\"%s\";window.__trInitialStatus=", ui_lang);
+    const char *prefix = prefix_buf;
     const char *suffix = ";</script>";
     size_t head_len = (size_t)(script_pos - html);
     size_t tail_len = (size_t)r - head_len;
@@ -391,7 +434,9 @@ void tr_host_handle_device(tr_host_t *host, tailhttp_conn_t *conn,
     tr_jb_kv_str(&jb, "service", "tailremote");
     tr_jb_kv_str(&jb, "name", hostname);
     tr_jb_kv_str(&jb, "deviceType", host->device_type ? host->device_type : "desktop");
-    tr_jb_kv_str(&jb, "language", "en");
+    char ui_lang[16];
+    detect_ui_language(ui_lang, sizeof(ui_lang));
+    tr_jb_kv_str(&jb, "language", ui_lang);
     tr_jb_kv_bool(&jb, "viewing", viewing);
     if (!is_direct_req) {
         tr_lan_iface_t lans[16];

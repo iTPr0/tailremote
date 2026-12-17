@@ -861,6 +861,14 @@ actor HostHTTPServer {
         }
     }
 
+    private static func injectHostLangHTML(_ body: Data, lang: String) -> Data? {
+        guard let html = String(data: body, encoding: .utf8),
+              let range = html.range(of: "<script") else { return nil }
+        var out = html
+        out.insert(contentsOf: "<script>window.__TAILREMOTE_HOST_LANG=\"\(lang)\";</script>", at: range.lowerBound)
+        return out.data(using: .utf8)
+    }
+
     private static func inlineStatusHTML(_ body: Data, statusJSON: Data) -> Data? {
         guard let html = String(data: body, encoding: .utf8),
               let range = html.range(of: "<script"),
@@ -948,6 +956,15 @@ actor HostHTTPServer {
         }
         let url = webRoot.appendingPathComponent(resource.file)
         if let body = try? await HTTPFileIO.run({ try Data(contentsOf: url) }) {
+            var outBody = body
+            var injected = false
+            if resource.file == "index.html", request.method == "GET" {
+                let lang = await MainActor.run { AppLanguage.shared.resolvedCode }
+                if let withLang = Self.injectHostLangHTML(body, lang: lang) {
+                    outBody = withLang
+                    injected = true
+                }
+            }
             if resource.file == "index.html", request.method == "GET", inlineStatus,
                let statusResp = try? await handler(HostRequest(
                    method: "GET",
@@ -960,10 +977,11 @@ actor HostHTTPServer {
                    hostHeader: hostHeader
                )),
                statusResp.status == 200,
-               let inlined = Self.inlineStatusHTML(body, statusJSON: statusResp.body) {
+               let inlined = Self.inlineStatusHTML(outBody, statusJSON: statusResp.body) {
                 return HostResponse(status: 200, type: resource.mime, body: inlined, extraHeaders: ["Cache-Control": "no-store"])
             }
-            return HostResponse(status: 200, type: resource.mime, body: body)
+            return HostResponse(status: 200, type: resource.mime, body: outBody,
+                                extraHeaders: injected ? ["Cache-Control": "no-store"] : [])
         }
         if resource.file == "icon-180.png", let png = appleTouchIconProvider?() ?? Self.cachedAppleTouchIconPNG {
             return HostResponse(status: 200, type: "image/png", body: png, extraHeaders: [

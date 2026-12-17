@@ -221,7 +221,8 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, const bool& test,
         payload.set("sameDevice", hostLocal && !test)
                .set("localSettings", hostLocal)
                .set("accessPasswordSet", !accessCfg.password.empty())
-               .set("accessApproval", accessCfg.approval);
+               .set("accessApproval", accessCfg.approval)
+               .set("language", resolvedLanguage());
         if (hostLocal && approvals) {
             auto reqs = accessPendingRequests(*approvals);
             if (!reqs.empty()) {
@@ -662,13 +663,18 @@ void registerCommonRoutes(http::Server& srv, bool isDirect, const bool& test,
             std::lock_guard lock(mutex);
             allowInline = local(r) || accessCfg.password.empty() || isAccessCookieValid(r, accessCfg.token);
         }
-        if (allowInline && r.method == "GET") {
+        if (r.method == "GET") {
             std::string html = readSmallFile(fs::join(web, L"index.html"));
             auto pos = html.find("<script");
             if (!html.empty() && pos != std::string::npos) {
-                auto statusDoc = buildStatusDoc(r);
-                std::string safeJson = escapeInlineJson(statusDoc.dump());
-                html.insert(pos, "<script>window.__trInitialStatus=" + safeJson + ";</script>");
+                std::string inject = "<script>window.__TAILREMOTE_HOST_LANG=\"" +
+                    resolvedLanguage() + "\";";
+                if (allowInline) {
+                    auto statusDoc = buildStatusDoc(r);
+                    inject += "window.__trInitialStatus=" + escapeInlineJson(statusDoc.dump()) + ";";
+                }
+                inject += "</script>";
+                html.insert(pos, inject);
                 res.set_header("Cache-Control", "no-store");
                 res.set_content(std::move(html), "text/html; charset=utf-8");
                 return;
