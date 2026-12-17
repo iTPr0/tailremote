@@ -155,8 +155,6 @@ RECT peerRelayLinkRect(size_t index) {
         return {};
     if (!peers[index].available || peerIsControlling(peers[index]))
         return {};
-    if (!copiedPeerDns.empty() && copiedPeerDns == peers[index].dns)
-        return {};
     std::string region;
     if (!peerRelayInfo(peers[index], region))
         return {};
@@ -187,45 +185,6 @@ RECT peerRelayLinkRect(size_t index) {
         c.rect.top + int(std::floor(pxf(28.0f))),
         c.rect.left + int(std::ceil(rightLocal)),
         c.rect.top + int(std::ceil(pxf(48.0f))),
-    };
-    RECT client{};
-    if (window && GetClientRect(window, &client)) {
-        RECT middle{0, px(kHeaderH), client.right, px(height - kFooterH)};
-        RECT clipped{};
-        if (!IntersectRect(&clipped, &rc, &middle))
-            return {};
-        return clipped;
-    }
-    return rc;
-}
-
-RECT peerNameRect(size_t index) {
-    if (index >= peers.size() || FirstPeer + index >= controls.size())
-        return {};
-    const auto &peer = peers[index];
-    if (peer.url.empty())
-        return {};
-    const auto &c = controls[FirstPeer + index];
-    if (!c.visible)
-        return {};
-    const int bw = c.rect.right - c.rect.left;
-    if (bw <= 0)
-        return {};
-
-    const bool hasAction = peer.available || peer.canWake;
-    float btnW = peerActionButtonWidth(bw);
-    float rightEdge = hasAction ? (float(bw) - pxf(15.0f) - btnW) : (float(bw) - pxf(15.0f));
-
-    float nameW = std::max(pxf(60.0f), rightEdge - pxf(72.0f));
-    float textW = std::min(measureTextWidth(peer.name, fmtPeer.Get()), nameW);
-    if (textW <= 0.0f)
-        return {};
-
-    RECT rc{
-        c.rect.left + int(std::floor(pxf(60.0f))),
-        c.rect.top + int(std::floor(pxf(8.0f))),
-        c.rect.left + int(std::ceil(pxf(60.0f) + textW + pxf(2.0f))),
-        c.rect.top + int(std::ceil(pxf(30.0f))),
     };
     RECT client{};
     if (window && GetClientRect(window, &client)) {

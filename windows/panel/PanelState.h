@@ -14,8 +14,6 @@ struct Control {
 extern std::vector<Control> controls;
 extern int hovered, pressedControl, focused;
 extern int pressedPeerRelay;
-extern int pressedPeerName;
-extern std::wstring copiedPeerDns;
 extern bool keyboardFocus;
 extern float tabAnim;
 extern HWND tooltipHwnd;
@@ -134,7 +132,6 @@ float peerActionButtonWidth(int rowWidthPx);
 bool peerRelayInfo(const Peer &peer, std::string &regionOut);
 std::wstring peerRelaySubtitle(const Peer &peer, std::string &relayTagOut);
 RECT peerRelayLinkRect(size_t index);
-RECT peerNameRect(size_t index);
 void openTroubleshootingDocs();
 
 // PanelMessages.cpp

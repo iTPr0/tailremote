@@ -28,12 +28,6 @@ LRESULT handlePanelTimer(HWND w, UINT_PTR timer) {
         KillTimer(w, 13);
         render();
     }
-    if (timer == 11) {
-        KillTimer(w, 11);
-        copiedPeerDns.clear();
-        for (int id = FirstPeer; id < int(controls.size()); ++id)
-            invalidateControl(id);
-    }
     if (timer == 9) {
         const ULONGLONG now = GetTickCount64();
         ULONGLONG nextExpiry = 0;

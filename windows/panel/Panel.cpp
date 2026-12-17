@@ -9,8 +9,6 @@ ShareTab shareTab = ShareTab::Tailscale;
 std::vector<Control> controls(FirstPeer);
 int hovered = 0, pressedControl = 0, focused = 0;
 int pressedPeerRelay = -1;
-int pressedPeerName = -1;
-std::wstring copiedPeerDns;
 bool keyboardFocus = false;
 float tabAnim = 0;
 HWND tooltipHwnd = nullptr;
@@ -55,15 +53,6 @@ static std::vector<int> focusOrder() {
 static int hitPeerRelay(POINT pt) {
     for (size_t i = 0; i < peers.size(); ++i) {
         RECT rc = peerRelayLinkRect(i);
-        if (!IsRectEmpty(&rc) && PtInRect(&rc, pt))
-            return int(i);
-    }
-    return -1;
-}
-
-static int hitPeerName(POINT pt) {
-    for (size_t i = 0; i < peers.size(); ++i) {
-        RECT rc = peerNameRect(i);
         if (!IsRectEmpty(&rc) && PtInRect(&rc, pt))
             return int(i);
     }
@@ -137,16 +126,6 @@ static LRESULT onLeftButtonDown(HWND w, LPARAM b) {
     if (int relayIdx = hitPeerRelay(pt); relayIdx >= 0) {
         SetFocus(w);
         pressedPeerRelay = relayIdx;
-        pressedPeerName = -1;
-        pressedControl = 0;
-        keyboardFocus = false;
-        SetCapture(w);
-        return 0;
-    }
-    if (int nameIdx = hitPeerName(pt); nameIdx >= 0) {
-        SetFocus(w);
-        pressedPeerName = nameIdx;
-        pressedPeerRelay = -1;
         pressedControl = 0;
         keyboardFocus = false;
         SetCapture(w);
@@ -157,7 +136,6 @@ static LRESULT onLeftButtonDown(HWND w, LPARAM b) {
         SetFocus(w);
         focused = hovered = pressedControl = id;
         pressedPeerRelay = -1;
-        pressedPeerName = -1;
         keyboardFocus = false;
         SetCapture(w);
         InvalidateRect(w, nullptr, FALSE);
@@ -169,8 +147,6 @@ static LRESULT onLeftButtonUp(HWND w, LPARAM b) {
     POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
     int relayIdx = pressedPeerRelay;
     pressedPeerRelay = -1;
-    int nameIdx = pressedPeerName;
-    pressedPeerName = -1;
     int id = pressedControl;
     pressedControl = 0;
     if (GetCapture() == w) ReleaseCapture();
@@ -178,15 +154,6 @@ static LRESULT onLeftButtonUp(HWND w, LPARAM b) {
     InvalidateRect(w, nullptr, FALSE);
     if (relayIdx >= 0) {
         if (relayIdx == hitPeerRelay(pt)) openTroubleshootingDocs();
-        return 0;
-    }
-    if (nameIdx >= 0) {
-        if (nameIdx == hitPeerName(pt) && size_t(nameIdx) < peers.size() && !peers[nameIdx].url.empty()) {
-            copyTextToClipboard(peers[nameIdx].url);
-            copiedPeerDns = peers[nameIdx].dns;
-            SetTimer(w, 11, 1500, nullptr);
-            invalidateControl(FirstPeer + nameIdx);
-        }
         return 0;
     }
     if (id == hovered) activate(id);
@@ -242,7 +209,7 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
         if (LOWORD(b) == HTCLIENT) {
             POINT pt{};
             if (GetCursorPos(&pt) && ScreenToClient(w, &pt) &&
-                (hitPeerRelay(pt) >= 0 || hitPeerName(pt) >= 0)) {
+                hitPeerRelay(pt) >= 0) {
                 SetCursor(LoadCursorW(nullptr, IDC_HAND));
                 return TRUE;
             }
@@ -260,7 +227,6 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
     case WM_CAPTURECHANGED:
         pressedControl = 0;
         pressedPeerRelay = -1;
-        pressedPeerName = -1;
         InvalidateRect(w, nullptr, FALSE);
         return 0;
     case WM_SETFOCUS:

@@ -198,7 +198,6 @@ static void drawControl(int id) {
         const bool isOffline = !peer.available;
         const bool isControlling = !isOffline && !stalePeers && peerIsControlling(peer);
         const bool isViewing = !isOffline && !stalePeers && peer.viewing && !isControlling;
-        const bool isCopied = !copiedPeerDns.empty() && copiedPeerDns == peer.dns;
         const std::wstring fbKey = peerFeedbackKey(peer);
         const auto fbIt = peerWakeFeedback.find(fbKey);
         const bool hasWakeFeedback = isOffline && fbIt != peerWakeFeedback.end() && GetTickCount64() < fbIt->second.expiresAt;
@@ -215,10 +214,7 @@ static void drawControl(int id) {
         drawLaptopTile(pxf(14.0f), iconY, iconSize, iconSize, pxf(9.0f), isOffline, peer.deviceType == "desktop");
         float nameW = std::max(pxf(60.0f), textRight - pxf(72.0f));
         drawText(peer.name, fmtPeer.Get(), pxf(60.0f), pxf(8.0f), nameW, pxf(22.0f), ink);
-        if (isCopied) {
-            drawText(T(tv::i18n::Key::BtnCopied), fmtSmall.Get(),
-                     pxf(60.0f), pxf(29.0f), std::max(pxf(50.0f), textRight - pxf(72.0f)), pxf(18.0f), good);
-        } else if (hasWakeFeedback) {
+        if (hasWakeFeedback) {
             float dotR = pxf(3.0f);
             COLORREF fbColor = fbIt->second.isError ? warnOrange : good;
             auto dotBr = makeBrush(fbColor);

@@ -415,7 +415,6 @@ void showPeers(std::optional<std::vector<Peer>> &result, bool complete) {
         if (hovered >= FirstPeer) hovered = 0;
         if (pressedControl >= FirstPeer) pressedControl = 0;
         pressedPeerRelay = -1;
-        pressedPeerName = -1;
     }
     flushPendingPeerConnects();
     render(changed);
