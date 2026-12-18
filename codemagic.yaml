@@ -155,6 +155,14 @@ workflows:
           set -e
           V="$(cat .cm-version)"
           TAG="v${V}"
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "ERRO: GH_TOKEN não está definido neste build."
+            echo "Adicione a variável de ambiente GH_TOKEN (Secure) nas"
+            echo "configurações do app no Codemagic."
+            exit 1
+          fi
+          echo "GH_TOKEN definido (${#GH_TOKEN} chars). Repo: ${CM_REPO_SLUG}"
+          gh auth status || true
           FILES="$(ls macos/dist/TailRemote-${V}-* cm-aliases/TailRemote-* 2>/dev/null || true)"
           if [ -z "$FILES" ]; then
             echo "Nenhum artefato encontrado — pulando upload."
@@ -166,8 +174,8 @@ workflows:
               gh release create "$TAG" --repo "$CM_REPO_SLUG" \
                 --title "TailRemote ${TAG}" --notes "Build macOS (Codemagic CI)."
             else
-              echo "Release ${TAG} não existe e este não é build de tag — upload pulado."
-              exit 0
+              echo "ERRO: Release ${TAG} não encontrado em ${CM_REPO_SLUG}."
+              exit 1
             fi
           fi
           gh release upload "$TAG" $FILES --repo "$CM_REPO_SLUG" --clobber
