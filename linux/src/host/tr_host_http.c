@@ -765,8 +765,9 @@ static void host_handle_request(tr_host_t *host, tailhttp_conn_t *conn,
         access_auth_snapshot(host, acc_pwd, sizeof(acc_pwd), acc_tok, sizeof(acc_tok));
         if (acc_pwd[0]) {
             if (strcmp(req->method, "POST") == 0 && strcmp(req->path, "/api/auth") == 0) {
-                if (auth_is_rate_limited(host, req->peer_ip)) {
-                    tailhttp_send_error(conn, 429, "Too many failed attempts. Try again in a minute.", NULL, true);
+                int retry_after = auth_rate_limit_retry_after(host, req->peer_ip);
+                if (retry_after > 0) {
+                    auth_send_rate_limited(conn, retry_after, false);
                     return;
                 }
                 tr_jv_t *body = tr_json_parse(req->body ? req->body : "", req->body_len);
