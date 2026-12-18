@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://github.com/iTPr0/tailremote">
-  <img src="docs/assets/logo.png" width="64" height="64" alt="TailRemote" />
+  <img src="docs/assets/logo.png" width="90" height="90" alt="TailRemote" />
 </a>
 
 <br />
