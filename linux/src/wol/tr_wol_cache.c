@@ -7,6 +7,9 @@
 #include <string.h>
 #include <strings.h>
 
+static bool wol_cache_save_unlocked(const char *path,
+                                    const tr_wol_cached_peer_t *entries, size_t count);
+
 static bool wol_cache_file_path(char *out, size_t cap) {
     const char *override = getenv("TAILREMOTE_WOL_CACHE_PATH");
     if (override && override[0]) {
