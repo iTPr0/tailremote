@@ -1,0 +1,156 @@
+# Build macOS no Codemagic — runners Mac reais (mac_mini_m2), gratuito para
+# contas pessoais/repos públicos. Substitui o job build-macos do GitHub Actions,
+# que não provisionava runners macOS para este repositório.
+#
+# Setup necessário (uma vez):
+#   1. Entre em https://codemagic.io e conecte com GitHub, adicionando o app
+#      ao repositório iTPr0/tailremote.
+#   2. Em Teams > Personal account > Codemagic.yaml settings (ou App settings),
+#      adicione a variável de ambiente GH_TOKEN marcada como "Secure" com um
+#      Personal Access Token do GitHub com escopo repo.
+
+workflows:
+  macos-release:
+    name: macOS Release (unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    triggering:
+      events:
+        - push
+        - tag
+      branch_patterns:
+        - pattern: 'main'
+          include: true
+          source: true
+      tag_patterns:
+        - pattern: 'v*'
+          include: true
+          source: true
+    cache:
+      cache_paths:
+        - tailrtc/.deps
+    environment:
+      xcode: latest
+      vars:
+        ESBUILD_VERSION: "0.28.2"
+    scripts:
+      - name: Instalar dependências
+        script: |
+          set -e
+          brew install cmake node xz gh || true
+          xcodebuild -version
+          swiftc --version
+
+      - name: Definir versão
+        script: |
+          set -e
+          if [ -n "$CM_TAG" ]; then
+            V="${CM_TAG#v}"
+          else
+            V="$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)"
+          fi
+          [ -z "$V" ] && V="0.0.0-dev"
+          echo "$V" > .cm-version
+          echo "Versão: $V"
+
+      - name: Versão no bundle
+        script: |
+          set -e
+          V="$(cat .cm-version)"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $V" macos/Packaging/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $V" macos/Packaging/Info.plist
+
+      - name: Mbed TLS + UI smoke + fuzzer
+        script: |
+          set -e
+          ./tailrtc/scripts/build_mbedtls_min.sh
+          TAILREMOTE_UI_TEST=1 ./macos/build.sh --release
+          python3 tests/macos/ui_smoke_fuzz.py --app macos/.build/TailRemote.app
+
+      - name: Build e empacotamento
+        script: |
+          set -e
+          V="$(cat .cm-version)"
+          ARCH="$(uname -m)"
+          TAILREMOTE_UI_TEST=0 ./macos/build.sh --release
+          APP="macos/.build/TailRemote.app"
+          DIST="macos/dist"
+          rm -rf "$DIST"; mkdir -p "$DIST"
+          BASE="TailRemote-${V}-${ARCH}"
+          ditto -c -k --keepParent "$APP" "$DIST/${BASE}.zip"
+          COPYFILE_DISABLE=1 tar -C macos/.build -cf - TailRemote.app | xz -9e > "$DIST/${BASE}.tar.xz"
+          STAGING="$DIST/.dmg-staging"
+          rm -rf "$STAGING"; mkdir -p "$STAGING"
+          cp -R "$APP" "$STAGING/TailRemote.app"
+          ln -s /Applications "$STAGING/Applications"
+          hdiutil create -volname "TailRemote" -srcfolder "$STAGING" -fs HFS+ -fsargs "-c c=64,a=16,e=16" -layout NONE -ov -format ULMO "$DIST/${BASE}.dmg" >/dev/null
+          rm -rf "$STAGING"
+          ls -lh "$DIST"
+
+      - name: Smoke gate
+        script: |
+          set -e
+          BIN="macos/.build/TailRemote.app/Contents/MacOS/TailRemote"
+          LOG="$(mktemp -t tailremote-smoke).log"
+          OBJC_META=$(otool -ov "$BIN")
+          for sym in HubWindow MainWindowController; do
+            if ! grep -q "$sym" <<<"$OBJC_META"; then
+              echo "Missing ObjC metadata for ${sym} in ${BIN}."
+              exit 1
+            fi
+          done
+          "$BIN" --headless >"$LOG" 2>&1 &
+          PID=$!
+          trap 'kill -TERM "$PID" 2>/dev/null || true' EXIT
+          sleep 3
+          if ! kill -0 "$PID" 2>/dev/null; then
+            STATUS=0
+            wait "$PID" || STATUS=$?
+            cat "$LOG" || true
+            echo "TailRemote exited prematurely during launch smoke test (status ${STATUS})."
+            exit 1
+          fi
+          kill -TERM "$PID"
+          wait "$PID" 2>/dev/null || true
+          trap - EXIT
+          echo "macOS smoke gate passed (ObjC metadata + headless launch)."
+
+      - name: Aliases sem versão
+        script: |
+          set -e
+          V="$(cat .cm-version)"
+          ARCH="$(uname -m)"
+          BASE="TailRemote-${V}-${ARCH}"
+          mkdir -p cm-aliases
+          for ext in dmg zip tar.xz; do
+            cp "macos/dist/${BASE}.${ext}" "cm-aliases/TailRemote-${ARCH}.${ext}"
+          done
+          ls -lh cm-aliases
+
+      - name: Publicar no GitHub Release
+        script: |
+          set -e
+          V="$(cat .cm-version)"
+          TAG="v${V}"
+          FILES="$(ls macos/dist/TailRemote-${V}-* cm-aliases/TailRemote-* 2>/dev/null || true)"
+          if [ -z "$FILES" ]; then
+            echo "Nenhum artefato encontrado — pulando upload."
+            exit 0
+          fi
+          if ! gh release view "$TAG" --repo "$CM_REPO_SLUG" >/dev/null 2>&1; then
+            if [ -n "$CM_TAG" ]; then
+              echo "Release ${TAG} não existe — criando..."
+              gh release create "$TAG" --repo "$CM_REPO_SLUG" \
+                --title "TailRemote ${TAG}" --notes "Build macOS (Codemagic CI)."
+            else
+              echo "Release ${TAG} não existe e este não é build de tag — upload pulado."
+              exit 0
+            fi
+          fi
+          gh release upload "$TAG" $FILES --repo "$CM_REPO_SLUG" --clobber
+          echo "Assets macOS publicados em ${TAG}."
+    artifacts:
+      - macos/dist/TailRemote-*.zip
+      - macos/dist/TailRemote-*.tar.xz
+      - macos/dist/TailRemote-*.dmg
+      - cm-aliases/*
