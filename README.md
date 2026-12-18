@@ -11,9 +11,11 @@
 ### O acesso remoto mais rápido. Host nativo de 0,5 MB via Tailscale e LAN.
 
 [![Release](https://img.shields.io/github/v/release/iTPr0/tailremote?label=release&color=blue)](https://github.com/iTPr0/tailremote/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/iTPr0/tailremote/ci-checks.yml?label=CI&color=green)](https://github.com/iTPr0/tailremote/actions)
 [![Licença](https://img.shields.io/badge/licença-AGPL--3.0-green)](LICENSE)
 [![Plataformas](https://img.shields.io/badge/plataformas-macOS%20·%20Windows%20·%20Linux-orange)](#download)
 [![Fork](https://img.shields.io/badge/fork-de%20LewisOrton%2Ftailremote-purple)](https://github.com/LewisOrton/tailremote)
+[![Idioma](https://img.shields.io/badge/idiomas-9%20idiomas%20·%20pt--BR-brightgreen)](#controle-de-acesso-recursos-do-fork)
 
 <br />
 
@@ -81,6 +83,26 @@ tailremote approval devices         # Lista dispositivos aprovados
 ```
 
 Com a aprovação ativa, quem tentar conectar vê **"Aguardando aprovação no computador host…"** até que a pessoa no PC hospedeiro clique em **Aprovar** ou **Rejeitar**.
+
+### Como funciona a aprovação
+
+```
+┌─────────────┐         ┌──────────────────┐         ┌─────────────────┐
+│   Viewer    │ ──────► │   PC hospedeiro  │ ──────► │  Pessoa no PC   │
+│ (navegador) │         │  (TailRemote)    │         │  (diálogo Sim/  │
+└─────────────┘         └──────────────────┘         │   Não/Cancelar) │
+       ▲                        │                    └─────────────────┘
+       │                        ▼                             │
+       │              ┌──────────────────┐                     │
+       └──────────────│  Aguardando...   │◄────────────────────┘
+                      │  (poll a cada 3s)│   Aprovar → conecta
+                      └──────────────────┘   Rejeitar → negado
+```
+
+- **Pedidos pendentes expiram em ~2 minutos**
+- **Dispositivo aprovado** fica liberado por 20 segundos e entra na lista de confiáveis
+- **Acesso negado** bloqueia o mesmo IP por 2 minutos
+- Funciona **com ou sem senha** — a aprovação é o caminho "sem senha"; quem tem a senha entra direto
 
 <br />
 
@@ -157,6 +179,16 @@ cmake --build linux/build
 Veja **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** para detalhes.
 
 </details>
+
+<br />
+
+## Documentação
+
+- **[SKILL.md](SKILL.md)** — instruções para agentes de IA instalarem e operarem o TailRemote
+- **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** — build, testes e arquitetura
+- **[SECURITY.md](SECURITY.md)** — política de segurança e relato de vulnerabilidades
+- **[windows/README.md](windows/README.md)** — detalhes do host Windows
+- **Outros idiomas:** [English](README.md) · [docs/i18n/](docs/i18n/)
 
 <br />
 
