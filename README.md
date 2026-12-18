@@ -8,14 +8,11 @@
 
 # TailRemote
 
-### O acesso remoto mais rápido. Host nativo de 0,5 MB via Tailscale e LAN.
+### O acesso remoto mais rápido. Host nativo de ~0,5 MB via Tailscale e LAN.
 
 [![Release](https://img.shields.io/github/v/release/iTPr0/tailremote?label=release&color=blue)](https://github.com/iTPr0/tailremote/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/iTPr0/tailremote/ci-checks.yml?label=CI&color=green)](https://github.com/iTPr0/tailremote/actions)
 [![Licença](https://img.shields.io/badge/licença-AGPL--3.0-green)](LICENSE)
-[![Plataformas](https://img.shields.io/badge/plataformas-macOS%20·%20Windows%20·%20Linux-orange)](#download)
 [![Fork](https://img.shields.io/badge/fork-de%20LewisOrton%2Ftailremote-purple)](https://github.com/LewisOrton/tailremote)
-[![Idioma](https://img.shields.io/badge/idiomas-9%20idiomas%20·%20pt--BR-brightgreen)](#controle-de-acesso-recursos-do-fork)
 
 <br />
 
@@ -35,26 +32,40 @@
 
 <br />
 
-## Por que este fork?
+## O que este fork adiciona
 
-Este repositório é um **fork do [TailRemote](https://github.com/LewisOrton/tailremote)** com recursos extras de controle de acesso, mantendo 100% das funcionalidades originais:
+Fork do [TailRemote](https://github.com/LewisOrton/tailremote) com controle de acesso avançado — sem perder nenhuma funcionalidade original:
 
-| Recurso | Descrição |
-| :--- | :--- |
-| **Senha de acesso** | Proteja o host com uma senha — o viewer pede a credencial antes de conectar |
-| **Aprovação manual** | Cada solicitação de acesso abre um diálogo **Aprovar / Rejeitar** na tela do PC hospedeiro |
-| **Dispositivos confiáveis** | Peers aprovados ficam liberados; gerencie com `tailremote approval devices` |
-| **i18n completo** | Interface traduzida servida pelo próprio host, com fallback para o idioma do sistema |
+- **Senha de acesso** — `tailremote password set <senha>` protege o host; o viewer pede a credencial antes de conectar
+- **Aprovação manual** — cada conexão abre um diálogo **Aprovar / Rejeitar** na tela do PC hospedeiro (`tailremote approval on`)
+- **Dispositivos confiáveis** — peers aprovados ficam liberados; gerencie com `tailremote approval devices`
+- **Interface traduzida** — 9 idiomas servidos pelo próprio host, com fallback para o idioma do sistema
+
+### Como funciona a aprovação
+
+```
+  ┌──────────┐         ┌────────────────┐         ┌──────────────────┐
+  │  Viewer  │ ──────► │ PC hospedeiro  │ ──────► │  Diálogo na tela │
+  │(navegador)│        │  (TailRemote)  │         │ Aprovar/Rejeitar │
+  └──────────┘         └────────────────┘         └──────────────────┘
+       ▲                      │                            │
+       │                      ▼                            │
+       └────────── "Aguardando aprovação…" ◄───────────────┘
+                      (poll a cada 3s)
+```
+
+- Pedidos pendentes expiram em ~2 minutos · aprovados liberados por 20s · negados bloqueados por 2 min
+- Funciona **com ou sem senha** — a aprovação é o caminho "sem senha"; quem tem a senha entra direto
 
 <br />
 
 ## Download
 
-| Plataforma | Arquivo | Tamanho |
-| :--- | :--- | :--- |
-| **Windows** | [setup.exe](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) · [zip portátil](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64.zip) | ~0,5 MB |
-| **macOS** | [dmg](https://github.com/iTPr0/tailremote/releases/latest) · [zip](https://github.com/iTPr0/tailremote/releases/latest) · [tar.xz](https://github.com/iTPr0/tailremote/releases/latest) | ~0,5 MB |
-| **Linux** | [Arch `.pkg.tar.zst`](https://github.com/iTPr0/tailremote/releases/latest) | ~0,3 MB |
+| Plataforma | Arquivo |
+| :--- | :--- |
+| **Windows** | [setup.exe](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) · [zip portátil](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64.zip) |
+| **macOS** | [Apple Silicon](https://github.com/iTPr0/tailremote/releases/latest) *(build em breve)* |
+| **Linux** | [Arch `.pkg.tar.zst`](https://github.com/iTPr0/tailremote/releases/latest) |
 
 <br />
 
@@ -68,41 +79,6 @@ Este repositório é um **fork do [TailRemote](https://github.com/LewisOrton/tai
 3. **Conecte-se** abrindo `https://<sua-maquina>.ts.net:7443` em qualquer navegador — sem instalar nada no cliente
 
 > **Permissões:** a interface web usa `tcp:7443` e a mídia WebRTC usa UDP efêmero (`udp:*`). Libere ambos no firewall para o ICE não ficar preso em `checking`.
-
-<br />
-
-## Controle de acesso (recursos do fork)
-
-```sh
-tailremote password set <senha>     # Exige senha para acesso remoto
-tailremote password clear           # Remove a senha
-tailremote approval on              # Exige aprovação manual no PC hospedeiro
-tailremote approval off             # Desativa a aprovação
-tailremote approval status          # Estado atual
-tailremote approval devices         # Lista dispositivos aprovados
-```
-
-Com a aprovação ativa, quem tentar conectar vê **"Aguardando aprovação no computador host…"** até que a pessoa no PC hospedeiro clique em **Aprovar** ou **Rejeitar**.
-
-### Como funciona a aprovação
-
-```
-┌─────────────┐         ┌──────────────────┐         ┌─────────────────┐
-│   Viewer    │ ──────► │   PC hospedeiro  │ ──────► │  Pessoa no PC   │
-│ (navegador) │         │  (TailRemote)    │         │  (diálogo Sim/  │
-└─────────────┘         └──────────────────┘         │   Não/Cancelar) │
-       ▲                        │                    └─────────────────┘
-       │                        ▼                             │
-       │              ┌──────────────────┐                     │
-       └──────────────│  Aguardando...   │◄────────────────────┘
-                      │  (poll a cada 3s)│   Aprovar → conecta
-                      └──────────────────┘   Rejeitar → negado
-```
-
-- **Pedidos pendentes expiram em ~2 minutos**
-- **Dispositivo aprovado** fica liberado por 20 segundos e entra na lista de confiáveis
-- **Acesso negado** bloqueia o mesmo IP por 2 minutos
-- Funciona **com ou sem senha** — a aprovação é o caminho "sem senha"; quem tem a senha entra direto
 
 <br />
 
