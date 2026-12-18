@@ -40,126 +40,9 @@ jobs:
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
           echo "draft=${INPUT_DRAFT}" >> "$GITHUB_OUTPUT"
 
-  build-macos:
-    needs: meta
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Select newest stable Xcode
-        id: xcode
-        run: |
-          BEST=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -viE 'beta|rc' | sort -V | tail -n 1 || true)
-          if [[ -n "$BEST" && -d "$BEST/Contents/Developer" ]]; then
-            sudo xcode-select -s "$BEST/Contents/Developer"
-          fi
-          xcodebuild -version
-          swiftc --version
-          VER=$(xcodebuild -version | tr '\n' '-' | tr -cs 'A-Za-z0-9._-' '_')
-          echo "version=${VER}" >> "$GITHUB_OUTPUT"
-
-      - name: Set macOS bundle version
-        run: |
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${{ needs.meta.outputs.version }}" macos/Packaging/Info.plist
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ needs.meta.outputs.version }}" macos/Packaging/Info.plist
-
-      - name: Cache Mbed TLS (macOS)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: tailrtc/.deps/mbedtls-min
-          key: mbedtls-macos-${{ runner.arch }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('tailrtc/scripts/build_mbedtls_min.sh', 'tailrtc/third_party/mbedtls_tailrtc_config.h', 'tailrtc/third_party/apple_alt/**') }}
-
-      - name: Install xz and pinned esbuild
-        run: |
-          brew install xz || true
-          npm install -g --ignore-scripts "esbuild@${ESBUILD_VERSION}"
-          ESBUILD_BIN="$(npm root -g)/@esbuild/darwin-${{ runner.arch }}/bin/esbuild"
-          [[ -x "$ESBUILD_BIN" ]] || ESBUILD_BIN="$(find "$(npm root -g)" -name esbuild -type f | head -n1)"
-          [[ -x "$ESBUILD_BIN" ]] || { echo "::error::Pinned esbuild binary not found"; exit 1; }
-          ACTUAL_VER="$("$ESBUILD_BIN" --version)"
-          [[ "$ACTUAL_VER" == "$ESBUILD_VERSION" ]] || { echo "::error::Expected esbuild ${ESBUILD_VERSION}, got ${ACTUAL_VER}"; exit 1; }
-          echo "ESBUILD_PATH=$ESBUILD_BIN" >> "$GITHUB_ENV"
-
-      - name: macOS Release GUI smoke & deterministic UI fuzzer
-        run: |
-          ./tailrtc/scripts/build_mbedtls_min.sh
-          TAILREMOTE_UI_TEST=1 ./macos/build.sh --release
-          python3 tests/macos/ui_smoke_fuzz.py --app macos/.build/TailRemote.app
-
-      - name: Build and package macOS app (unsigned/ad-hoc)
-        run: |
-          set -euo pipefail
-          V="${{ needs.meta.outputs.version }}"
-          ARCH="$(uname -m)"
-          TAILREMOTE_UI_TEST=0 ./macos/build.sh --release
-          APP="macos/.build/TailRemote.app"
-          DIST="macos/dist"
-          rm -rf "$DIST"; mkdir -p "$DIST"
-          BASE="TailRemote-${V}-${ARCH}"
-          # zip para instalação manual
-          ditto -c -k --keepParent "$APP" "$DIST/${BASE}.zip"
-          # tar.xz para o updater
-          COPYFILE_DISABLE=1 tar -C macos/.build -cf - TailRemote.app | xz -9e > "$DIST/${BASE}.tar.xz"
-          # dmg não assinado (Gatekeeper pede "Abrir assim mesmo")
-          STAGING="$DIST/.dmg-staging"
-          rm -rf "$STAGING"; mkdir -p "$STAGING"
-          cp -R "$APP" "$STAGING/TailRemote.app"
-          ln -s /Applications "$STAGING/Applications"
-          hdiutil create -volname "TailRemote" -srcfolder "$STAGING" -fs HFS+ -fsargs "-c c=64,a=16,e=16" -layout NONE -ov -format ULMO "$DIST/${BASE}.dmg" >/dev/null
-          rm -rf "$STAGING"
-          ls -lh "$DIST"
-
-      - name: macOS Release smoke gate
-        run: |
-          BIN="macos/.build/TailRemote.app/Contents/MacOS/TailRemote"
-          LOG="${RUNNER_TEMP:-/tmp}/tailremote-smoke.log"
-          OBJC_META=$(otool -ov "$BIN")
-          for sym in HubWindow MainWindowController; do
-            if ! grep -q "$sym" <<<"$OBJC_META"; then
-              echo "::error::Missing ObjC metadata for ${sym} in ${BIN}."
-              exit 1
-            fi
-          done
-          "$BIN" --headless >"$LOG" 2>&1 &
-          PID=$!
-          trap 'kill -TERM "$PID" 2>/dev/null || true' EXIT
-          sleep 3
-          if ! kill -0 "$PID" 2>/dev/null; then
-            STATUS=0
-            wait "$PID" || STATUS=$?
-            cat "$LOG" || true
-            echo "::error::TailRemote exited prematurely during launch smoke test (status ${STATUS})."
-            exit 1
-          fi
-          kill -TERM "$PID"
-          wait "$PID" 2>/dev/null || true
-          trap - EXIT
-          echo "macOS Release smoke gate passed (ObjC metadata + headless launch)."
-
-      - name: macOS size ledger
-        run: |
-          ARCH="$(uname -m)"
-          DMG="macos/dist/TailRemote-${{ needs.meta.outputs.version }}-${ARCH}.dmg"
-          APP="macos/.build/TailRemote.app"
-          BIN_BYTES=$(stat -f%z "$APP/Contents/MacOS/TailRemote")
-          WEB_BYTES=$(find "$APP/Contents/Resources/Web" -type f -exec stat -f%z {} + | awk '{s+=$1} END {print s+0}')
-          DMG_BYTES=$(stat -f%z "$DMG")
-          {
-            echo "### macOS Size Ledger"
-            echo "| Segment | Bytes | KB |"
-            echo "| --- | ---: | ---: |"
-            awk -v b="$BIN_BYTES" -v w="$WEB_BYTES" -v d="$DMG_BYTES" 'BEGIN {
-              printf "| Binary (`TailRemote`) | %d | %.1f |\n", b, b/1000
-              printf "| Web assets | %d | %.1f |\n", w, w/1000
-              printf "| Installer (`.dmg`) | %d | %.1f |\n", d, d/1000
-            }'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: macos-${{ runner.arch }}
-          if-no-files-found: error
-          path: macos/dist/TailRemote-${{ needs.meta.outputs.version }}-*
+  # NOTA: o build macOS foi movido para o Cirrus CI (.cirrus.yml) porque o
+  # GitHub Actions não estava provisionando runners macOS para este repo.
+  # O Cirrus publica os assets macOS direto no GitHub Release.
 
   build-windows:
     needs: meta
@@ -273,7 +156,7 @@ jobs:
           path: dist/tailremote-*.pkg.tar.zst
 
   publish:
-    needs: [meta, build-macos, build-windows, build-linux-arch]
+    needs: [meta, build-windows, build-linux-arch]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -281,12 +164,6 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: macos-*
-          path: release-artifacts
-          merge-multiple: true
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
