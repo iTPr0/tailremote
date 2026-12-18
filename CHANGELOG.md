@@ -3,6 +3,11 @@
 All notable changes to TailRemote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.2.1 (2026-12-18)
+
+### Highlights
+- **Remove devices from "My Devices"**: Each peer row in My Devices now has a delete (×) button on Windows, Linux, and macOS. Removing a device asks for confirmation, deletes its cached Wake-on-LAN metadata, and records it in a persistent hidden-peers list so it never reappears — online or offline — until forgotten.
+
 ## v2.2.0 (2026-12-17)
 
 ### Highlights
