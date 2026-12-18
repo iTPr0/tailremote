@@ -56,11 +56,11 @@ Pedidos pendentes expiram em ~2 min · aprovados liberados por 20s · negados bl
 
 ## Download
 
-| Plataforma | Arquivo |
-| :--- | :--- |
-| **Windows** | [setup.exe](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) · [zip portátil](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64.zip) |
-| **macOS** | [Apple Silicon](https://github.com/iTPr0/tailremote/releases/latest) *(build em breve)* |
-| **Linux** | [Arch `.pkg.tar.zst`](https://github.com/iTPr0/tailremote/releases/latest) |
+| Plataforma | Arquivo | Tamanho |
+| :--- | :--- | :--- |
+| **Windows** | [setup.exe](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) · [zip portátil](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64.zip) | 500 KB · 640 KB |
+| **macOS** | [Apple Silicon (.dmg)](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.dmg) · [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.zip) | 580 KB · 770 KB |
+| **Linux** | [Arch `.pkg.tar.zst`](https://github.com/iTPr0/tailremote/releases/latest/download/tailremote-x86_64.pkg.tar.zst) | 280 KB |
 
 <br />
 
