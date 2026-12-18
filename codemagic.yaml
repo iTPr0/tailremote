@@ -37,6 +37,21 @@ workflows:
           set -e
           brew install cmake node xz gh || true
           npm install -g --ignore-scripts "esbuild@${ESBUILD_VERSION}"
+          # SwiftPM falha ao baixar artefatos binários (WebRTC.xcframework)
+          # porque consulta credenciais do github.com no keychain e a sessão
+          # SSH não permite interação (-25308). Remove itens github.com e
+          # cria um keychain desbloqueado para as consultas retornarem
+          # "não encontrado" e o download seguir anônimo.
+          security delete-internet-password -s github.com 2>/dev/null || true
+          security delete-generic-password -s github.com 2>/dev/null || true
+          CI_KEYCHAIN="$HOME/Library/Keychains/ci-unlocked.keychain-db"
+          if ! security show-keychain-info "$CI_KEYCHAIN" >/dev/null 2>&1; then
+            security create-keychain -p "ci-build" "$CI_KEYCHAIN"
+          fi
+          security unlock-keychain -p "ci-build" "$CI_KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$CI_KEYCHAIN"
+          security list-keychains -d user -s "$CI_KEYCHAIN" login.keychain-db || true
+          security default-keychain -d user -s "$CI_KEYCHAIN" || true
           xcodebuild -version
           swiftc --version
 
