@@ -41,20 +41,16 @@ Fork do [TailRemote](https://github.com/LewisOrton/tailremote) com controle de a
 - **Dispositivos confiáveis** — peers aprovados ficam liberados; gerencie com `tailremote approval devices`
 - **Interface traduzida** — 9 idiomas servidos pelo próprio host, com fallback para o idioma do sistema
 
-### Como funciona a aprovação
-
 ```mermaid
 flowchart LR
     V(["Viewer<br/>(navegador)"]) -->|"abre o link"| H["PC hospedeiro<br/>TailRemote"]
     H -->|"solicitação de acesso"| P{{"Aguardando aprovação…<br/><i>poll a cada 3s</i>"}}
     P --> D["Diálogo na tela<br/>Aprovar / Rejeitar / Cancelar"]
     D -->|"Aprovar"| OK["Conectado"]
-    D -->|"Rejeitar"| NO["Acesso negado<br/><i>IP bloqueado por 2 min</i>"]
-    D -->|"timeout 60s"| NO
+    D -->|"Rejeitar / timeout"| NO["Acesso negado"]
 ```
 
-- Pedidos pendentes expiram em ~2 minutos · aprovados liberados por 20s · negados bloqueados por 2 min
-- Funciona **com ou sem senha** — a aprovação é o caminho "sem senha"; quem tem a senha entra direto
+Pedidos pendentes expiram em ~2 min · aprovados liberados por 20s · negados bloqueados por 2 min · funciona com ou sem senha
 
 <br />
 
