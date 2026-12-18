@@ -5,6 +5,7 @@
 - O usuário se comunica em **português (pt-BR)** — responder sempre em português.
 - **Commits, README, releases e documentação voltada ao usuário devem ser em pt-BR** (pedido explícito do usuário em 2026-12-18: "os commits, release, tudo em pt-br"). Mensagens de commit em português.
 - O usuário distribui os instaladores pelo GitHub Releases do próprio fork (`iTPr0/tailremote`), não pelo upstream.
+- **O autor dos commits deve ser o usuário, não o bot/IA** (pedido explícito em 2026-12-27): usar a identidade git local `iTPr0 <66981750+iTPr0@users.noreply.github.com>` como autor. Não passar `-c user.name`/`user.email` de bot no commit e não usar o trailer `Co-Authored-By: Devin` — commitar direto com a identidade configurada no repositório.
 
 ## Estado do fork
 
