@@ -1,171 +1,129 @@
 <div align="center">
 
+<a href="https://github.com/iTPr0/tailremote">
+  <img src="../../docs/assets/logo.png" width="90" height="90" alt="TailRemote" />
+</a>
+
 <br />
 
-<img src="../assets/logo.png" width="88" height="88" alt="TailRemote" />
+### TailRemote
 
-# TailRemote
+[![Release](https://img.shields.io/github/v/release/iTPr0/tailremote?color=3178c6&label=&logo=github&style=flat-square)](https://github.com/iTPr0/tailremote/releases)
+[![라이선스](https://img.shields.io/badge/AGPL--3.0-3fb950?style=flat-square&logo=gnu)](../../LICENSE)
+</div>
 
-**가장 빠른 원격 데스크톱. Tailscale·LAN 기반 0.5 MB 네이티브 호스트 (macOS · Windows · Omarchy).**
-
-**[iPad · Android · Steam 네이티브 앱 · TestFlight 신청 →](https://tailremote.com/ko/apps)**
-
-**[웹사이트](https://tailremote.com/ko)** &nbsp;·&nbsp; **[문서](https://tailremote.com/ko/docs)** &nbsp;·&nbsp; **[벤치마크 1위](https://tailremote.com/blog/fastest-remote-desktop-benchmark)** &nbsp;·&nbsp; **[Mac 벤치마크](https://tailremote.com/blog/best-remote-desktop-for-mac-benchmark)** &nbsp;·&nbsp; **[SKILL.md](../../SKILL.md)** &nbsp;·&nbsp; **[후원](https://buymeacoffee.com/lewisorton)**
-
+<div align="center">
 <sub>
-<a href="../../README.md">English</a> ·
-<a href="README.zh-CN.md">简体中文</a> ·
-<a href="README.zh-TW.md">繁體中文</a> ·
-<a href="README.ja.md">日本語</a> ·
-<b>한국어</b> ·
+<a href="../../README.md">Português</a> ·
+<a href="README.en.md">English</a> ·
 <a href="README.de.md">Deutsch</a> ·
 <a href="README.fr.md">Français</a> ·
 <a href="README.es.md">Español</a> ·
-<a href="README.pt.md">Português</a>
+<a href="README.zh-CN.md">简体中文</a> ·
+<a href="README.zh-TW.md">繁體中文</a> ·
+<a href="README.ja.md">日本語</a> ·
+<b>한국어</b>
 </sub>
-
-<br /><br />
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="../assets/hero-light.svg" />
-  <img src="../assets/hero-dark.svg" width="900" alt="TailRemote: 0.5 MB 미만 macOS·Windows·Omarchy (Arch Linux · Hyprland) 네이티브 호스트에서 최대 120fps 하드웨어 HEVC를 P2P WebRTC로 모든 브라우저에 스트리밍" />
-</picture>
-
 </div>
 
-<br />
+<br/>
 
-> 최신 브라우저는 이미 WebRTC 위에서 하드웨어 HEVC 디코딩을 지원하고, 기기 간에는 암호화된 WireGuard 터널이 있습니다. 그럼에도 원격 데스크톱 소프트웨어는 여전히 100 MB짜리 Electron 클라이언트, 클라우드 계정, 제3자 릴레이를 요구합니다.
->
-> **TailRemote는 그 빈자리를 채우는 0.5 MB 네이티브 호스트입니다.** macOS, Windows 또는 Omarchy(Arch Linux · Hyprland)에 설치하고 PC, iPad, 스마트폰 브라우저에서 링크를 열거나 QR 코드를 스캔하면 최대 120fps P2P로 바로 연결됩니다.
+<div align="center">
+TailRemote는 초경량 네이티브 호스트를 갖춘 오픈소스(AGPL-3.0) 원격 접속 소프트웨어로, Tailscale, LAN 또는 VPN을 통해 저지연 P2P 연결을 제공합니다.
+</div>
 
-<br />
+<br/>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../docs/assets/hero-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="../../docs/assets/hero-light.svg" />
+  <img src="../../docs/assets/hero-dark.svg" width="900" alt="TailRemote: 0.5MB 미만의 macOS, Windows, Omarchy(Arch Linux · Hyprland) 네이티브 원격 데스크톱 호스트. P2P WebRTC를 통해 120fps 하드웨어 HEVC를 Tailscale 또는 LAN상의 모든 브라우저로 스트리밍" />
+</picture>
+</div>
+
+<div align="center">
+
+## 다운로드
+
+| | | | |
+| :--- | :--- | :--- | :--- |
+| **설치 프로그램** | [![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4OCA4OCI%2BPHJlY3QgeD0iMCIgeT0iMCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjQ4IiB5PSIwIiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9IndoaXRlIi8%2BPHJlY3QgeD0iMCIgeT0iNDgiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgZmlsbD0id2hpdGUiLz48cmVjdCB4PSI0OCIgeT0iNDgiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgZmlsbD0id2hpdGUiLz48L3N2Zz4%3D)](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) | [![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.dmg) | [![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)](https://github.com/iTPr0/tailremote/releases/latest/download/tailremote-x86_64.pkg.tar.zst) |
+| **포터블** | [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64.zip) | [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.zip) | — |
+| **크기** | 500 KB | 580 KB | 280 KB |
+
+</div>
 
 ## 빠른 시작
 
-AI 에이전트에게 설치를 맡겨 보세요:
+1. 제어할 PC에 호스트 설치
+2. [Tailscale](https://login.tailscale.com/admin/dns)에서 HTTPS 활성화(또는 LAN/VPN 사용)
+3. 아무 브라우저에서 `https://<machine>.ts.net:7443` 열기
 
-```text
-https://tailremote.com/SKILL.md 를 읽고 이 컴퓨터에 TailRemote를 설치해 주세요.
+## 이 포크가 추가하는 기능
+
+- **접속 비밀번호** — `tailremote password set <비밀번호>`로 호스트 보호
+- **수동 승인** — 연결마다 호스트 PC 화면에서 확인 요청
+- **신뢰할 수 있는 기기** — 승인된 피어는 계속 허용됨
+- **9개 언어** — 자동 폴백이 있는 번역 UI
+
+```mermaid
+flowchart LR
+  V["뷰어"] --> H["호스트"]
+  H --> P["승인 대기 중…"]
+  P --> D["승인 / 거부"]
+  D -->|예| C["연결됨"]
+  D -->|아니오| N["접속 거부됨"]
 ```
-
-또는 기존 방식대로 직접 설치하려면:
-
-| 플랫폼 | 요구 사항 | 직접 다운로드 |
-| :--- | :--- | :--- |
-| **macOS** | macOS 13.0+ (Apple Silicon) | [TailRemote-arm64.dmg](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-arm64.dmg) (0.52 MB) · [R2 미러](https://dl.tailremote.com/releases/latest/TailRemote-arm64.dmg) |
-| **Windows** | Windows 10 / 11 (x64) | [TailRemote-windows-x64-setup.exe](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) (0.49 MB) · [포터블 .zip](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-windows-x64.zip) · [R2 미러](https://dl.tailremote.com/releases/latest/TailRemote-windows-x64-setup.exe) |
-| **Omarchy** | Arch Linux · Hyprland (x86_64) | [Arch `.pkg.tar.zst`](https://github.com/LewisOrton/tailremote/releases/latest) (262 KB) · `pacman -U tailremote-*.pkg.tar.zst` |
-
-1. **호스트 설치** - macOS는 **TailRemote.app**을 `/Applications`로 옮긴 뒤 **화면 기록** 및 **손쉬운 사용** 권한을 허용하고, Windows는 단일 설치 파일을 실행합니다([windows/README.md](../../windows/README.md) 참고). Omarchy(Arch Linux · Hyprland)에서는 `sudo pacman -U tailremote-*.pkg.tar.zst`로 `.pkg.tar.zst` 패키지를 설치한 뒤 `systemctl --user enable --now tailremote-host.service`로 사용자 서비스를 활성화합니다.
-2. **HTTPS 인증서 활성화** - [Tailscale 관리 콘솔](https://login.tailscale.com/admin/dns)에서 HTTPS 인증서를 켜거나, 로컬 LAN·Headscale·NetBird·ZeroTier·자체 WireGuard 환경에서는 **LAN / VPN** 모드로 전환하세요.
-3. **연결** - 아무 브라우저에서 `https://<your-machine>.ts.net:7443`을 열거나 TailRemote 창의 QR 코드를 스캔하세요. TailRemote 뷰어 앱은 필요 없습니다(Tailscale 모드에서는 기기가 tailnet에 연결되어 있어야 하며 LAN / VPN 모드에서는 바로 열 수 있습니다).
-
-> **엄격한 Tailscale 권한 / 방화벽 환경:** 웹 UI는 `tcp:7443`을, WebRTC 미디어는 임시 P2P UDP(`udp:*`)를 사용합니다. ICE가 `checking`에서 멈추지 않도록 뷰어에서 호스트로의 두 통신을 모두 허용하세요.
-
-<br />
 
 ## 비교
 
-| | **TailRemote** | TeamViewer / AnyDesk | RustDesk | Parsec | Moonlight + Sunshine |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **브라우저 뷰어 (클라이언트 설치 불필요)** | **지원 (모든 브라우저)** | 웹 (계정 / 클라우드 필요) | 웹 (Pro / 프리뷰) | 미지원 | 미지원 |
-| **호스트 설치 크기** | **0.52 MB** macOS / **0.49 MB** Win / **262 KB** Omarchy | ~100-200 MB+ | ~20-40 MB | ~25-70 MB | ~40-100+ MB |
-| **벤더 릴레이·유료 장벽 없음** | **지원** (AGPL-3.0, Tailscale / LAN) | 미지원 (팝업 / 유료) | 자체 호스팅 또는 릴레이 | 계정 / Warp 유료 | **지원** (LAN / VPN) |
-| **최대 120fps 하드웨어 HEVC** | **지원** | 미지원 (일반 사무용 주사율) | 일부 지원 | **지원** | **지원** |
-| **가상 디스플레이 + 화면 맞춤** | **지원** (네이티브 / 원클릭 VDD) | 제한적 / 유료 | 수동 설정 | 유료 (Warp) | 수동 설정 |
-| **원격 잠금 해제 (잠금 화면 / UAC)** | **지원** (네이티브 서비스) | **지원** | **지원** | 제한적 | **지원** |
-| **에이전트용 CLI + `SKILL.md`** | **지원** | 미지원 | 미지원 | 미지원 | 미지원 |
-| **비전문가 대상 즉석 원격 지원** | 미지원 (Tailscale 또는 LAN/VPN 필요) | **지원** | **지원** | 계정 필요 | 미지원 (LAN / VPN) |
-| **Linux 호스트** | **지원** (Omarchy · Arch / Hyprland) | **지원** | **지원** | 클라이언트만 | **지원** |
-| **HDR / 4:4:4 / 게임패드 스트리밍** | 미지원 (4:2:0 SDR 데스크톱 중심) | 미지원 | 미지원 | **지원** (4:4:4 유료) | **지원** |
+| | TailRemote | TeamViewer | RustDesk |
+| :--- | :--- | :--- | :--- |
+| **브라우저 클라이언트** | ✅ | Web(계정) | Web(Pro) |
+| **호스트 크기** | 0.5 MB | 100 MB+ | 20 MB |
+| **릴레이 없음** | ✅ | ❌ | 셀프 호스팅 |
+| **HEVC 120fps** | ✅ | ❌ | 부분적 |
+| **비밀번호 + 승인** | ✅(포크) | 유료 | ❌ |
 
-<br />
-
-## 아키텍처 및 내부 구조
-
-<div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/arch-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="../assets/arch-light.svg" />
-  <img src="../assets/arch-dark.svg" width="900" alt="TailRemote 제로 릴레이 P2P 아키텍처: 별도 클라우드 서버 없이 모든 브라우저가 Tailscale WireGuard 또는 LAN을 통해 macOS·Windows·Omarchy 호스트에 WebRTC DTLS/SRTP로 직접 연결" />
-</picture>
-<br /><br />
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/stack-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="../assets/stack-light.svg" />
-  <img src="../assets/stack-dark.svg" width="900" alt="TailRemote 제로 프레임워크 네이티브 스택: ScreenCaptureKit·DXGI·Hyprland 캡처, VideoToolbox·NVENC/AMF/QSV·VA-API 하드웨어 HEVC 인코딩, 자체 TailRTC로 Electron·Qt 없이 동작" />
-</picture>
-</div>
-
-<br />
-
-- **자체 순수 C WebRTC 엔진(`TailRTC`)** - 거대한 Google `libwebrtc`를 경량 C11 스택([`tailrtc/`](../../tailrtc/README.md))으로 대체하여 하드웨어 HEVC/H.264(`VideoToolbox`, NVENC, AMF, QuickSync, VA-API), Opus 오디오(macOS는 Apple `AudioToolbox`, Windows·Linux는 내장 `TailOpus`), 혼잡 제어, 데이터 채널을 지원합니다. 서명된 macOS `.dmg`는 단 **`0.52 MB`**입니다.
-- **제로 프레임워크 네이티브 호스트** - OS 네이티브 API로 직접 구현했습니다. macOS는 순수 AppKit + `Network.framework`, Windows는 순수 Win32/Direct2D + Winsock2(`0.49 MB` 설치 파일), Omarchy(`Arch Linux · Hyprland`, `262 KB` `.pkg.tar.zst` 패키지)는 순수 C11 네이티브 Wayland Hub UI, PipeWire 오디오, Wayland 입력/클립보드, 자동 디스플레이 깨우기 및 절전 방지, Wake-on-LAN을 지원합니다. WebView, FFmpeg, 외부 DLL이 없습니다.
-- **데스크톱과 터치 모두에 최적화** - macOS·Windows에서는 프레임 없는 독립 앱 창으로, Omarchy에서는 네이티브 Wayland Hub UI로 열리며, 모바일·태블릿에서는 부드러운 로컬 커서, 한 손으로 길게 눌러 드래그하는 플로팅 터치 컨트롤, OS 맞춤 보조키(`⌘ ⌃ ⌥ ⇧` / `Ctrl Win Alt`), **`Maxxing`** / **`Data Saver`** 스트림 모드, 3영역 드래그 앤 드롭 파일 전송(**다운로드**, **바탕 화면**, **클립보드**)을 제공합니다.
-- **가상 디스플레이 및 원격 잠금 해제** - 헤드리스 Mac에서 네이티브 HiDPI Retina 가상 디스플레이를 생성하고, Windows에서는 SHA-256 검증이 포함된 오픈소스 VDD를 원클릭 설치하며, Omarchy에서는 Hyprland 헤드리스 가상 디스플레이(`--headless`)를 지원합니다. 잠금 화면과 UAC 입력은 로컬 전용 초소형 `SMAppService` LaunchDaemon / Windows 서비스로 안전하게 처리합니다.
-
-<br />
-
-## CLI 및 AI 에이전트 자동화
-
-macOS, Windows, Omarchy 모두 사람과 AI 에이전트가 바로 읽을 수 있는 일반 텍스트 출력의 `tailremote` CLI를 제공합니다(자세한 내용은 [SKILL.md](../../SKILL.md)):
+## CLI
 
 ```sh
-tailremote start                                           # 호스트를 조용히 시작하고 URL 출력 (Omarchy: tailremote up)
-tailremote status                                          # URL, 디스플레이, 권한, 세션 및 온라인 피어 조회
-tailremote wake <peer|mac>                                 # LAN 또는 Tailnet 릴레이로 절전 중인 피어 깨우기 (macOS / Windows)
-tailremote display add --width 1920 --height 1080 --hidpi  # 2x HiDPI 가상 디스플레이 생성 (macOS)
-tailremote stop                                            # 호스트 중지 (Omarchy: systemctl --user stop tailremote-host.service)
+tailremote start
+tailremote status
+tailremote password set <비밀번호>
+tailremote approval on
+tailremote approval devices
+tailremote wake <피어>
+tailremote display add --width 1920 --height 1080
 ```
 
 <details>
-<summary><b>소스에서 빌드 및 개발</b></summary>
-
-<br />
+<summary>소스에서 빌드</summary>
 
 ```sh
-# macOS (Swift 5.10+ / Xcode Command Line Tools)
+# macOS
 ./macos/install.sh
-open ~/Applications/TailRemote.app
 
-# Windows (CMake 3.24+ / Visual Studio 2022 Build Tools)
+# Windows
 .\windows\build.ps1 -Architecture x64
 
-# Omarchy / Arch Linux (CMake + Ninja + Wayland + PipeWire)
+# Linux
 ./tailrtc/scripts/build_mbedtls_min.sh
-cmake -S linux -B linux/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S linux -B linux/build -G Ninja
 cmake --build linux/build
 ```
 
-Apple 공증(`macos/release.sh`), 벤치마크, E2E 테스트 방법은 **[docs/DEVELOPMENT.md](../DEVELOPMENT.md)**를 참고하세요.
-
 </details>
 
-<br />
+### 지원
 
-## 철학 및 로드맵
-
-다음 목표는 Omarchy / Hyprland를 넘어 더 넓은 Linux 데스크톱 환경 지원입니다.
-
-TailRemote는 클린룸 방식으로 유지되는 **오픈소스 프로젝트**이지만 외부 코드 기여(Open Contribution)는 받지 않습니다. 외부 Pull Request나 코드 패치·구현 제안은 받지 않으며(외부 PR은 자동으로 닫힙니다), 재현 단계가 포함된 명확한 버그 리포트, 테스트 케이스, `tailremote status`를 포함한 실제 환경 진단 정보, 기능 및 설계 방향 제안을 [Issue](https://github.com/LewisOrton/tailremote/issues)로 남겨 주시면 큰 도움이 됩니다.
-
-<br />
-
-## 후원하기
-
-TailRemote가 유료 원격 데스크톱 구독을 대체하거나 도움이 되었다면 앞으로의 개발을 응원해 주세요:
-
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20TailRemote-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=000000)](https://buymeacoffee.com/lewisorton)
-
----
+[문제 신고](https://github.com/iTPr0/tailremote/issues)
 
 <div align="center">
 
-<sub>
-<a href="../../LICENSE">AGPL-3.0</a> 라이선스 · <a href="../../SECURITY.md">보안</a> · <a href="../../THIRD_PARTY_LICENSES.md">서드파티 라이선스</a><br />
-Built by <a href="https://lewiso.com/about">Lewis Orton</a> · <a href="https://buymeacoffee.com/lewisorton">후원하기</a>
-</sub>
+<small>
+AGPL-3.0 · Fork by <a href="https://github.com/iTPr0/tailremote">iTPr0</a> · Original by <a href="https://github.com/LewisOrton/tailremote">Lewis Orton</a>
+</small>
 
 </div>

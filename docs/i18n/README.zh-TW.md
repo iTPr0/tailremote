@@ -1,171 +1,129 @@
 <div align="center">
 
+<a href="https://github.com/iTPr0/tailremote">
+  <img src="../../docs/assets/logo.png" width="90" height="90" alt="TailRemote" />
+</a>
+
 <br />
 
-<img src="../assets/logo.png" width="88" height="88" alt="TailRemote" />
+### TailRemote
 
-# TailRemote
+[![Release](https://img.shields.io/github/v/release/iTPr0/tailremote?color=3178c6&label=&logo=github&style=flat-square)](https://github.com/iTPr0/tailremote/releases)
+[![授權條款](https://img.shields.io/badge/AGPL--3.0-3fb950?style=flat-square&logo=gnu)](../../LICENSE)
+</div>
 
-**最快的遠端桌面。0.5 MB 原生主機（macOS · Windows · Omarchy），透過 Tailscale 與區域網路連線。**
-
-**[iPad、Android 與 Steam 原生用戶端 · 報名 TestFlight →](https://tailremote.com/zh-tw/apps)**
-
-**[官網](https://tailremote.com/zh-tw)** &nbsp;·&nbsp; **[文件](https://tailremote.com/zh-tw/docs)** &nbsp;·&nbsp; **[實測第一](https://tailremote.com/blog/fastest-remote-desktop-benchmark)** &nbsp;·&nbsp; **[Mac 實測](https://tailremote.com/blog/best-remote-desktop-for-mac-benchmark)** &nbsp;·&nbsp; **[SKILL.md](../../SKILL.md)** &nbsp;·&nbsp; **[贊助](https://buymeacoffee.com/lewisorton)**
-
+<div align="center">
 <sub>
-<a href="../../README.md">English</a> ·
-<a href="README.zh-CN.md">简体中文</a> ·
-<b>繁體中文</b> ·
-<a href="README.ja.md">日本語</a> ·
-<a href="README.ko.md">한국어</a> ·
+<a href="../../README.md">Português</a> ·
+<a href="README.en.md">English</a> ·
 <a href="README.de.md">Deutsch</a> ·
 <a href="README.fr.md">Français</a> ·
 <a href="README.es.md">Español</a> ·
-<a href="README.pt.md">Português</a>
+<a href="README.zh-CN.md">简体中文</a> ·
+<b>繁體中文</b> ·
+<a href="README.ja.md">日本語</a> ·
+<a href="README.ko.md">한국어</a>
 </sub>
-
-<br /><br />
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/hero-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="../assets/hero-light.svg" />
-  <img src="../assets/hero-dark.svg" width="900" alt="TailRemote: 小於 0.5 MB 的 macOS、Windows 與 Omarchy (Arch Linux · Hyprland) 原生主機端，透過 P2P WebRTC 向任意瀏覽器串流 120fps 硬體 HEVC" />
-</picture>
-
 </div>
 
-<br />
+<br/>
 
-> 現代瀏覽器早已原生支援 WebRTC 硬體 HEVC 解碼，你的裝置之間也早有加密的 WireGuard 通道。但遠端桌面軟體仍然要求安裝上百 MB 的 Electron 用戶端、註冊雲端帳號與第三方中繼伺服器。
->
-> **TailRemote 就是那塊缺失的 0.5 MB 原生主機端。** 在 macOS、Windows 或 Omarchy（Arch Linux · Hyprland）上安裝後，用任意電腦、iPad 或手機瀏覽器開啟連結或掃描 QR Code 即可直連 - 最高 120fps，點對點 P2P。
+<div align="center">
+TailRemote 是一款開源遠端存取軟體（AGPL-3.0 授權），採用超輕量原生主機，專為透過 Tailscale、LAN 或 VPN 建立低延遲點對點連線而設計。
+</div>
 
-<br />
+<br/>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../docs/assets/hero-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="../../docs/assets/hero-light.svg" />
+  <img src="../../docs/assets/hero-dark.svg" width="900" alt="TailRemote：體積低於 0.5 MB 的 macOS、Windows 和 Omarchy（Arch Linux · Hyprland）原生遠端桌面主機，透過 P2P WebRTC 以 120fps 硬體 HEVC 傳輸至任何瀏覽器（經 Tailscale 或 LAN）" />
+</picture>
+</div>
+
+<div align="center">
+
+## 下載
+
+| | | | |
+| :--- | :--- | :--- | :--- |
+| **安裝程式** | [![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4OCA4OCI%2BPHJlY3QgeD0iMCIgeT0iMCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjQ4IiB5PSIwIiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9IndoaXRlIi8%2BPHJlY3QgeD0iMCIgeT0iNDgiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgZmlsbD0id2hpdGUiLz48cmVjdCB4PSI0OCIgeT0iNDgiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgZmlsbD0id2hpdGUiLz48L3N2Zz4%3D)](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) | [![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.dmg) | [![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)](https://github.com/iTPr0/tailremote/releases/latest/download/tailremote-x86_64.pkg.tar.zst) |
+| **免安裝版** | [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64.zip) | [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.zip) | — |
+| **大小** | 500 KB | 580 KB | 280 KB |
+
+</div>
 
 ## 快速開始
 
-請你的 Agent 自動安裝：
+1. 在要控制的電腦上安裝主機
+2. 在 [Tailscale](https://login.tailscale.com/admin/dns) 中啟用 HTTPS（或使用 LAN/VPN）
+3. 在任意瀏覽器中開啟 `https://<機器>.ts.net:7443`
 
-```text
-請閱讀 https://tailremote.com/SKILL.md 並在這台電腦上安裝 TailRemote。
+## 本 fork 新增功能
+
+- **存取密碼** — 使用 `tailremote password set <密碼>` 保護主機
+- **手動核准** — 每次連線都需在主機電腦畫面上確認
+- **受信任裝置** — 已核准的對等裝置保持放行
+- **9 種語言** — 介面已翻譯，自動回退
+
+```mermaid
+flowchart LR
+  V["檢視器"] --> H["主機"]
+  H --> P["等待核准…"]
+  P --> D["核准 / 拒絕"]
+  D -->|是| C["已連線"]
+  D -->|否| N["存取被拒絕"]
 ```
-
-或者，如果你更習慣傳統方式：
-
-| 平台 | 系統需求 | 直接下載 |
-| :--- | :--- | :--- |
-| **macOS** | macOS 13.0+ (Apple Silicon) | [TailRemote-arm64.dmg](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-arm64.dmg) (0.52 MB) · [R2 鏡像](https://dl.tailremote.com/releases/latest/TailRemote-arm64.dmg) |
-| **Windows** | Windows 10 / 11 (x64) | [TailRemote-windows-x64-setup.exe](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) (0.49 MB) · [可攜版 .zip](https://github.com/LewisOrton/tailremote/releases/latest/download/TailRemote-windows-x64.zip) · [R2 鏡像](https://dl.tailremote.com/releases/latest/TailRemote-windows-x64-setup.exe) |
-| **Omarchy** | Arch Linux · Hyprland (x86_64) | [Arch `.pkg.tar.zst`](https://github.com/LewisOrton/tailremote/releases/latest) (262 KB) · `pacman -U tailremote-*.pkg.tar.zst` |
-
-1. **安裝主機端** - macOS 將 **TailRemote.app** 拖入 `/Applications` 並授予**螢幕錄製**與**輔助使用**權限；Windows 執行單檔安裝程式（詳見 [windows/README.md](../../windows/README.md)）；Omarchy（Arch Linux · Hyprland）使用 `sudo pacman -U tailremote-*.pkg.tar.zst` 安裝 `.pkg.tar.zst` 套件，並執行 `systemctl --user enable --now tailremote-host.service` 啟用使用者服務。
-2. **啟用 HTTPS Certificates** - 在 [Tailscale 管理主控台](https://login.tailscale.com/admin/dns) 啟用 HTTPS 憑證；或切換為**區域網路 / VPN** 模式，相容本機區網、Headscale、NetBird、ZeroTier 或自建 WireGuard。
-3. **開啟即連** - 在任意瀏覽器開啟 `https://<你的主機名稱>.ts.net:7443`，或掃描 TailRemote 視窗中的 QR Code；無需安裝 TailRemote 檢視端（Tailscale 模式需裝置已加入 tailnet，區域網路 / VPN 模式可直接開啟）。
-
-> **嚴格的 Tailscale 權限 / 防火牆：** 網頁介面使用 `tcp:7443`，WebRTC 媒體使用暫時點對點 UDP（`udp:*`）。請同時允許檢視端連往主機端的這兩條通道，避免 ICE 停在 `checking`。
-
-<br />
 
 ## 比較
 
-| | **TailRemote** | TeamViewer / AnyDesk | RustDesk | Parsec | Moonlight + Sunshine |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **瀏覽器直連（免裝用戶端）** | **支援（任意瀏覽器）** | 網頁版（需帳號 / 雲端） | 網頁版（Pro / 預覽） | 不支援 | 不支援 |
-| **主機端安裝檔大小** | **0.52 MB** macOS / **0.49 MB** Win / **262 KB** Omarchy | ~100-200 MB+ | ~20-40 MB | ~25-70 MB | ~40-100+ MB |
-| **無廠商中繼、無付費牆** | **支援**（AGPL-3.0，Tailscale / 區網） | 不支援（彈出視窗 / 付費） | 自建或公共中繼 | 需帳號 / Warp 付費 | **支援**（區網 / VPN） |
-| **最高 120fps 硬體 HEVC** | **支援** | 不支援（一般文書影格率） | 部分支援 | **支援** | **支援** |
-| **虛擬顯示器 + 自動符合解析度** | **支援**（原生 / 一鍵 VDD） | 受限 / 付費 | 需手動設定 | 付費（Warp） | 需手動設定 |
-| **遠端解鎖（鎖定畫面 / UAC）** | **支援**（原生常駐服務） | **支援** | **支援** | 受限 | **支援** |
-| **Agent 友善 CLI + `SKILL.md`** | **支援** | 不支援 | 不支援 | 不支援 | 不支援 |
-| **零門檻協助非技術用戶** | 不支援（需 Tailscale 或區網/VPN） | **支援** | **支援** | 需帳號 | 不支援（區網 / VPN） |
-| **Linux 主機端** | **支援**（Omarchy · Arch / Hyprland） | **支援** | **支援** | 僅用戶端 | **支援** |
-| **HDR / 4:4:4 / 手把串流** | 不支援（專注 4:2:0 SDR 桌面） | 不支援 | 不支援 | **支援**（4:4:4 付費） | **支援** |
+| | TailRemote | TeamViewer | RustDesk |
+| :--- | :--- | :--- | :--- |
+| **瀏覽器用戶端** | ✅ | Web（帳戶） | Web（Pro） |
+| **主機體積** | 0.5 MB | 100 MB+ | 20 MB |
+| **無中繼** | ✅ | ❌ | 自架 |
+| **HEVC 120fps** | ✅ | ❌ | 部分 |
+| **密碼 + 核准** | ✅（fork） | 付費 | ❌ |
 
-<br />
-
-## 技術架構
-
-<div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/arch-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="../assets/arch-light.svg" />
-  <img src="../assets/arch-dark.svg" width="900" alt="TailRemote 零中繼 P2P 架構：任意瀏覽器透過 Tailscale WireGuard 或區域網路以 WebRTC DTLS/SRTP 直連 macOS、Windows 或 Omarchy 主機端，無須雲端中繼伺服器" />
-</picture>
-<br /><br />
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/stack-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="../assets/stack-light.svg" />
-  <img src="../assets/stack-dark.svg" width="900" alt="TailRemote 無框架原生軟體架構：採用 ScreenCaptureKit、DXGI 與 Hyprland 擷取畫面，VideoToolbox、NVENC/AMF/QSV 與 VA-API 硬體 HEVC 編碼及自製 TailRTC，不依賴 Electron 或 Qt" />
-</picture>
-</div>
-
-<br />
-
-- **自製純 C WebRTC 引擎（`TailRTC`）** - 以精巧的 C11 協定堆疊（[`tailrtc/`](../../tailrtc/README.md)）取代龐大的 Google `libwebrtc`，支援硬體 HEVC/H.264 視訊（`VideoToolbox`、NVENC、AMF、QuickSync、VA-API）、Opus 音訊（macOS 使用 Apple `AudioToolbox`，Windows 與 Linux 使用內建 `TailOpus`）、壅塞控制與資料通道，將簽章後的 macOS `.dmg` 壓縮至 **`0.52 MB`**。
-- **零框架原生主機端** - 直接針對作業系統 API 撰寫：macOS 採用純 AppKit + `Network.framework`，Windows 採用純 Win32/Direct2D + Winsock2（`0.49 MB` 安裝程式），Omarchy（`Arch Linux · Hyprland`，`262 KB` `.pkg.tar.zst` 套件）內建純 C11 原生 Wayland Hub 介面、PipeWire 音訊、Wayland 輸入與剪貼簿、自動喚醒螢幕與防止休眠以及網路喚醒（Wake-on-LAN）。無 WebView、無 FFmpeg、無第三方執行期 DLL。
-- **專為桌面與觸控打造** - macOS 與 Windows 自動以無邊框獨立應用程式視窗開啟，Omarchy 提供原生 Wayland Hub 介面；手機與平板端提供流暢本機游標、支援單手按住滑動拖曳的浮動觸控列、隨系統切換的修飾鍵（`⌘ ⌃ ⌥ ⇧` / `Ctrl Win Alt`）、**`Maxxing`** / **`Data Saver`** 串流模式以及三區拖曳檔案傳輸（**下載**、**桌面**、**剪貼簿**）。
-- **虛擬顯示器與遠端解鎖** - 無螢幕 Mac 原生建立 HiDPI Retina 虛擬顯示器，Windows 一鍵安裝開源虛擬顯示器驅動程式（含 SHA-256 驗證），Omarchy 支援 Hyprland 無螢幕虛擬顯示器（`--headless`），並透過極簡僅限本機的 `SMAppService` LaunchDaemon / Windows Service 支援鎖定畫面與 UAC 輸入。
-
-<br />
-
-## CLI 與 AI Agent 自動化
-
-macOS、Windows 與 Omarchy 均內建純文字輸出的 `tailremote` CLI，方便人與 AI Agent 直接讀取（完整 Agent 說明見 [SKILL.md](../../SKILL.md)）：
+## CLI
 
 ```sh
-tailremote start                                           # 背景啟動主機端並輸出網址 (Omarchy: tailremote up)
-tailremote status                                          # 查詢網址、顯示器、權限、連線與線上節點
-tailremote wake <peer|mac>                                 # 透過區域網路或 Tailnet 中繼喚醒休眠節點 (macOS / Windows)
-tailremote display add --width 1920 --height 1080 --hidpi  # 建立 2x HiDPI 虛擬顯示器 (macOS)
-tailremote stop                                            # 停止主機端 (Omarchy: systemctl --user stop tailremote-host.service)
+tailremote start
+tailremote status
+tailremote password set <密碼>
+tailremote approval on
+tailremote approval devices
+tailremote wake <對等裝置>
+tailremote display add --width 1920 --height 1080
 ```
 
 <details>
-<summary><b>從原始碼建置與開發</b></summary>
-
-<br />
+<summary>從原始碼編譯</summary>
 
 ```sh
-# macOS (Swift 5.10+ / Xcode Command Line Tools)
+# macOS
 ./macos/install.sh
-open ~/Applications/TailRemote.app
 
-# Windows (CMake 3.24+ / Visual Studio 2022 Build Tools)
+# Windows
 .\windows\build.ps1 -Architecture x64
 
-# Omarchy / Arch Linux (CMake + Ninja + Wayland + PipeWire)
+# Linux
 ./tailrtc/scripts/build_mbedtls_min.sh
-cmake -S linux -B linux/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S linux -B linux/build -G Ninja
 cmake --build linux/build
 ```
 
-Apple 公證（`macos/release.sh`）、基準測試與端對端測試指南請參閱 **[docs/DEVELOPMENT.md](../DEVELOPMENT.md)**。
-
 </details>
 
-<br />
+### 支援
 
-## 理念與規劃
-
-下一步將在 Omarchy / Hyprland 之外擴展對更多 Linux 桌面環境的支援。
-
-TailRemote 是一個**有主見的開源（非開放貢獻）專案**，程式碼以潔淨室方式維護，因此不需要也不接受外部 Pull Request 與程式碼修補或實作建議（外部 PR 會自動關閉）。真正有幫助的參與方式是建立 [Issue](https://github.com/LewisOrton/tailremote/issues)，提供清楚的 Bug 回報與重現步驟、測試案例、實際環境診斷資訊（如 `tailremote status`）或功能與設計方向建議。
-
-<br />
-
-## 贊助支持
-
-如果 TailRemote 幫你省下了遠端桌面訂閱費或解決了麻煩，歡迎請作者喝杯咖啡，支持後續開發：
-
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support%20TailRemote-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=000000)](https://buymeacoffee.com/lewisorton)
-
----
+[回報問題](https://github.com/iTPr0/tailremote/issues)
 
 <div align="center">
 
-<sub>
-依 <a href="../../LICENSE">AGPL-3.0</a> 授權開源 · <a href="../../SECURITY.md">安全性</a> · <a href="../../THIRD_PARTY_LICENSES.md">第三方授權</a><br />
-由 <a href="https://lewiso.com/about">Lewis Orton</a> 打造 · <a href="https://buymeacoffee.com/lewisorton">贊助支持</a>
-</sub>
+<small>
+AGPL-3.0 · Fork by <a href="https://github.com/iTPr0/tailremote">iTPr0</a> · Original by <a href="https://github.com/LewisOrton/tailremote">Lewis Orton</a>
+</small>
 
 </div>
