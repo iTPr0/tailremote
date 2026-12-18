@@ -1,180 +1,116 @@
 <div align="center">
 
-<br />
-
 <a href="https://github.com/iTPr0/tailremote">
-  <img src="docs/assets/logo.png" width="96" height="96" alt="TailRemote" />
+  <img src="docs/assets/logo.png" width="64" height="64" alt="TailRemote" />
 </a>
+
+<br />
 
 # TailRemote
 
-### O acesso remoto mais rápido. Host nativo de ~0,5 MB via Tailscale e LAN.
+**Acesso remoto de 0,5 MB via Tailscale e LAN.**
 
-[![Release](https://img.shields.io/github/v/release/iTPr0/tailremote?label=release&color=blue)](https://github.com/iTPr0/tailremote/releases)
-[![Licença](https://img.shields.io/badge/licença-AGPL--3.0-green)](LICENSE)
-[![Fork](https://img.shields.io/badge/fork-de%20LewisOrton%2Ftailremote-purple)](https://github.com/LewisOrton/tailremote)
-
-<br />
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg" />
-  <img src="docs/assets/hero-dark.svg" width="860" alt="TailRemote transmitindo tela em até 120fps via WebRTC P2P para qualquer navegador" />
-</picture>
+[![Release](https://img.shields.io/github/v/release/iTPr0/tailremote?color=24292e&label=&logo=github&style=flat-square)](https://github.com/iTPr0/tailremote/releases)
+[![Licença](https://img.shields.io/badge/AGPL--3.0-24292e?style=flat-square)](LICENSE)
 
 </div>
 
 <br />
 
-> Todo navegador moderno já decodifica HEVC por hardware sobre WebRTC. Seus dispositivos já compartilham um túnel criptografado do WireGuard — mas softwares de acesso remoto continuam exigindo clientes Electron de 100 MB, contas na nuvem e relays de terceiros.
->
-> **TailRemote é o host nativo de 0,5 MB que faltava.** Instale no macOS, Windows ou Linux, abra um link ou escaneie o QR code, e sua tela está ali — até 120fps, ponto a ponto.
+TailRemote é um host nativo que transforma qualquer navegador em cliente de acesso remoto — sem instalar apps, sem relay, sem conta. HEVC por hardware até 120fps, P2P via WebRTC.
 
-<br />
-
-## O que este fork adiciona
-
-Fork do [TailRemote](https://github.com/LewisOrton/tailremote) com controle de acesso avançado — sem perder nenhuma funcionalidade original:
-
-- **Senha de acesso** — `tailremote password set <senha>` protege o host; o viewer pede a credencial antes de conectar
-- **Aprovação manual** — cada conexão abre um diálogo **Aprovar / Rejeitar** na tela do PC hospedeiro (`tailremote approval on`)
-- **Dispositivos confiáveis** — peers aprovados ficam liberados; gerencie com `tailremote approval devices`
-- **Interface traduzida** — 9 idiomas servidos pelo próprio host, com fallback para o idioma do sistema
-
-```mermaid
-flowchart LR
-    V(["Viewer<br/>(navegador)"]) -->|"abre o link"| H["PC hospedeiro<br/>TailRemote"]
-    H -->|"solicitação de acesso"| P{{"Aguardando aprovação…<br/><i>poll a cada 3s</i>"}}
-    P --> D["Diálogo na tela<br/>Aprovar / Rejeitar / Cancelar"]
-    D -->|"Aprovar"| OK["Conectado"]
-    D -->|"Rejeitar / timeout"| NO["Acesso negado"]
-```
-
-Pedidos pendentes expiram em ~2 min · aprovados liberados por 20s · negados bloqueados por 2 min · funciona com ou sem senha
-
-<br />
+---
 
 ## Download
 
-| Plataforma | Arquivo | Tamanho |
-| :--- | :--- | :--- |
-| **Windows** | [setup.exe](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) · [zip portátil](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64.zip) | 500 KB · 640 KB |
-| **macOS** | [Apple Silicon (.dmg)](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.dmg) · [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.zip) | 580 KB · 770 KB |
-| **Linux** | [Arch `.pkg.tar.zst`](https://github.com/iTPr0/tailremote/releases/latest/download/tailremote-x86_64.pkg.tar.zst) | 280 KB |
+| | Windows | macOS | Linux |
+| :--- | :--- | :--- | :--- |
+| **Arquivo** | [setup.exe](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) · [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64.zip) | [.dmg](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.dmg) · [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.zip) | [.pkg.tar.zst](https://github.com/iTPr0/tailremote/releases/latest/download/tailremote-x86_64.pkg.tar.zst) |
+| **Tamanho** | 500 KB · 640 KB | 580 KB · 770 KB | 280 KB |
 
-<br />
+---
 
 ## Início rápido
 
-1. **Instale o host** na máquina que deseja controlar
-   - **Windows:** execute o `setup.exe` (veja [windows/README.md](windows/README.md))
-   - **macOS:** arraste `TailRemote.app` para `/Applications` e conceda **Gravação de Tela** e **Acessibilidade**
-   - **Omarchy/Arch:** `sudo pacman -U tailremote-*.pkg.tar.zst` e `systemctl --user enable --now tailremote-host.service`
-2. **Ative os certificados HTTPS** no [Console do Tailscale](https://login.tailscale.com/admin/dns) — ou use o modo **LAN / VPN**
-3. **Conecte-se** abrindo `https://<sua-maquina>.ts.net:7443` em qualquer navegador — sem instalar nada no cliente
+1. Instale o host no PC que deseja controlar
+2. Ative HTTPS no [Tailscale](https://login.tailscale.com/admin/dns) (ou use LAN/VPN)
+3. Abra `https://<maquina>.ts.net:7443` em qualquer navegador
 
-> **Permissões:** a interface web usa `tcp:7443` e a mídia WebRTC usa UDP efêmero (`udp:*`). Libere ambos no firewall para o ICE não ficar preso em `checking`.
+---
 
-<br />
+## O que este fork adiciona
+
+- **Senha de acesso** — proteja o host com `tailremote password set <senha>`
+- **Aprovação manual** — cada conexão pede confirmação na tela do PC hospedeiro
+- **Dispositivos confiáveis** — peers aprovados ficam liberados
+- **9 idiomas** — interface traduzida com fallback automático
+
+```mermaid
+flowchart LR
+  V["Viewer"] --> H["Host"]
+  H --> P["Aguardando aprovação…"]
+  P --> D["Aprovar / Rejeitar"]
+  D -->|Sim| C["Conectado"]
+  D -->|Não| N["Acesso negado"]
+```
+
+---
 
 ## Comparação
 
-| | **TailRemote** | TeamViewer / AnyDesk | RustDesk | Parsec | Moonlight + Sunshine |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Visualizador no navegador** | **Sim** | Web (conta / nuvem) | Web (Pro / prévia) | Não | Não |
-| **Tamanho do host** | **~0,5 MB** | ~100-200 MB+ | ~20-40 MB | ~25-70 MB | ~40-100+ MB |
-| **Sem relay nem paywall** | **Sim** | Não | Auto-hospedado ou relay | Conta paga | **Sim** |
-| **HEVC por hardware até 120fps** | **Sim** | Não | Parcial | **Sim** | **Sim** |
-| **Tela virtual + resolução** | **Sim** | Limitado / pago | Manual | Pago | Manual |
-| **Desbloqueio remoto** | **Sim** | **Sim** | **Sim** | Limitado | **Sim** |
-| **Senha + aprovação manual** | **Sim** (fork) | Limitado / pago | Não | Não | Não |
-| **CLI para agentes** | **Sim** | Não | Não | Não | Não |
+| | TailRemote | TeamViewer | RustDesk |
+| :--- | :--- | :--- | :--- |
+| **Cliente no navegador** | ✅ | Web (conta) | Web (Pro) |
+| **Tamanho do host** | 0,5 MB | 100 MB+ | 20 MB |
+| **Sem relay** | ✅ | ❌ | Auto-hospedado |
+| **HEVC 120fps** | ✅ | ❌ | Parcial |
+| **Senha + aprovação** | ✅ (fork) | Pago | ❌ |
 
-<br />
-
-## Por baixo dos panos
-
-<div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/arch-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/arch-light.svg" />
-  <img src="docs/assets/arch-dark.svg" width="860" alt="Arquitetura P2P sem relay do TailRemote" />
-</picture>
-<br /><br />
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/stack-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/stack-light.svg" />
-  <img src="docs/assets/stack-dark.svg" width="860" alt="Stack nativo sem frameworks do TailRemote" />
-</picture>
-</div>
-
-<br />
-
-- **Motor WebRTC próprio em C puro (`TailRTC`)** — stack C11 enxuta com HEVC/H.264 por hardware, áudio Opus e controle de congestionamento
-- **Hosts nativos sem frameworks** — AppKit/`Network.framework` no macOS, Win32/Direct2D no Windows, Wayland/C11 no Linux
-- **Feito para desktop e toque** — cursor local, controles táteis, arrastar e soltar em 3 zonas
-- **Telas virtuais e desbloqueio remoto** — VDD em 1 clique, serviço para tela de bloqueio e UAC
-
-<br />
+---
 
 ## CLI
 
 ```sh
-tailremote start                                # Inicia o host e imprime a URL
-tailremote status                               # URL, telas, sessões, dispositivos
-tailremote password set <senha>                 # Senha de acesso
-tailremote approval on                          # Aprovação manual de conexões
-tailremote approval devices                     # Lista dispositivos aprovados
-tailremote wake <peer|mac>                      # Acorda dispositivo suspenso
-tailremote display add --width 1920 --height 1080 --hidpi  # Tela virtual HiDPI
-tailremote stop                                 # Para o host
+tailremote start
+tailremote status
+tailremote password set <senha>
+tailremote approval on
+tailremote approval devices
+tailremote wake <peer>
+tailremote display add --width 1920 --height 1080
 ```
 
 <details>
-<summary><b>Compilar do código-fonte</b></summary>
-
-<br />
+<summary>Compilar do código-fonte</summary>
 
 ```sh
-# macOS (Swift 5.10+ / Xcode Command Line Tools)
+# macOS
 ./macos/install.sh
 
-# Windows (CMake 3.24+ / Visual Studio 2022 Build Tools)
+# Windows
 .\windows\build.ps1 -Architecture x64
 
-# Linux (CMake + Ninja + Wayland + PipeWire)
+# Linux
 ./tailrtc/scripts/build_mbedtls_min.sh
-cmake -S linux -B linux/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S linux -B linux/build -G Ninja
 cmake --build linux/build
 ```
 
-Veja **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** para detalhes.
-
 </details>
 
-<br />
+---
 
 ## Documentação
 
-- **[SKILL.md](SKILL.md)** — instruções para agentes de IA instalarem e operarem o TailRemote
-- **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** — build, testes e arquitetura
-- **[SECURITY.md](SECURITY.md)** — política de segurança e relato de vulnerabilidades
-- **[windows/README.md](windows/README.md)** — detalhes do host Windows
-- **English:** [README original (upstream)](https://github.com/LewisOrton/tailremote#readme)
-
-<br />
-
-## Créditos
-
-TailRemote é um projeto **open-source** (AGPL-3.0) criado por [Lewis Orton](https://lewiso.com/about). Este fork mantém a licença original e adiciona senha de acesso, aprovação de conexão e melhorias de i18n.
+- [Desenvolvimento](docs/DEVELOPMENT.md) · [Segurança](SECURITY.md) · [Windows](windows/README.md)
+- [README original](https://github.com/LewisOrton/tailremote#readme)
 
 ---
 
 <div align="center">
 
-<sub>
-Licenciado sob <a href="LICENSE">AGPL-3.0</a> · <a href="SECURITY.md">Segurança</a> · <a href="THIRD_PARTY_LICENSES.md">Licenças de terceiros</a><br />
-Fork por <a href="https://github.com/iTPr0">iTPr0</a> · Original por <a href="https://lewiso.com/about">Lewis Orton</a>
-</sub>
+<small>
+AGPL-3.0 · Fork por <a href="https://github.com/iTPr0">iTPr0</a> · Original por <a href="https://lewiso.com/about">Lewis Orton</a>
+</small>
 
 </div>
