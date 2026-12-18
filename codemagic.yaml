@@ -36,6 +36,7 @@ workflows:
         script: |
           set -e
           brew install cmake node xz gh || true
+          npm install -g --ignore-scripts "esbuild@${ESBUILD_VERSION}"
           xcodebuild -version
           swiftc --version
 
