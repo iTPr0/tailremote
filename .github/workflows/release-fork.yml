@@ -175,6 +175,31 @@ jobs:
           name: linux-arch-x86_64
           path: release-artifacts
 
+      - name: Wait for macOS assets from Codemagic
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          V="${{ needs.meta.outputs.version }}"
+          TAG="${{ needs.meta.outputs.tag }}"
+          DEADLINE=$(( $(date +%s) + 120*60 ))
+          while :; do
+            if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 \
+               && gh release download "$TAG" --repo "${{ github.repository }}" \
+                    --pattern "TailRemote-${V}-arm64.zip" \
+                    --pattern "TailRemote-${V}-arm64.dmg" \
+                    --dir release-artifacts --clobber 2>/dev/null; then
+              echo "macOS assets found on ${TAG}."
+              break
+            fi
+            if [ "$(date +%s)" -ge "$DEADLINE" ]; then
+              echo "::error::Timed out waiting for macOS assets on ${TAG} (Codemagic)."
+              exit 1
+            fi
+            echo "macOS assets not on ${TAG} yet — retrying in 60s..."
+            sleep 60
+          done
+
       - name: Generate latest.json
         env:
           RELEASE_NOTES: ${{ inputs.notes }}
