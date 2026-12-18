@@ -21,11 +21,9 @@ workflows:
       branch_patterns:
         - pattern: 'main'
           include: true
-          source: true
       tag_patterns:
         - pattern: 'v*'
           include: true
-          source: true
     cache:
       cache_paths:
         - tailrtc/.deps
