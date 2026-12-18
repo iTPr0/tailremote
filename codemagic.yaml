@@ -59,12 +59,13 @@ workflows:
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $V" macos/Packaging/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $V" macos/Packaging/Info.plist
 
-      - name: Mbed TLS + UI smoke + fuzzer
+      # NOTA: o ui_smoke_fuzz.py foi removido — ele exige sessão gráfica
+      # (WindowServer) que o Codemagic não provê. A validação fica por conta
+      # do smoke gate headless no step seguinte.
+      - name: Mbed TLS
         script: |
           set -e
           ./tailrtc/scripts/build_mbedtls_min.sh
-          TAILREMOTE_UI_TEST=1 ./macos/build.sh --release
-          python3 tests/macos/ui_smoke_fuzz.py --app macos/.build/TailRemote.app
 
       - name: Build e empacotamento
         script: |
