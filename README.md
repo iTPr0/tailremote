@@ -21,12 +21,16 @@ TailRemote é um host nativo que transforma qualquer navegador em cliente de ace
 
 ---
 
+<div align="center">
+
 ## Download
 
 | | Windows | macOS | Linux |
 | :--- | :--- | :--- | :--- |
 | **Arquivo** | [setup.exe](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) · [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64.zip) | [.dmg](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.dmg) · [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.zip) | [.pkg.tar.zst](https://github.com/iTPr0/tailremote/releases/latest/download/tailremote-x86_64.pkg.tar.zst) |
 | **Tamanho** | 500 KB · 640 KB | 580 KB · 770 KB | 280 KB |
+
+</div>
 
 ---
 
