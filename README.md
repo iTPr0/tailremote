@@ -8,24 +8,34 @@
 
 ### TailRemote
 
-**Acesso remoto de 0,5 MB via Tailscale e LAN.**
-
 [![Release](https://img.shields.io/github/v/release/iTPr0/tailremote?color=3178c6&label=&logo=github&style=flat-square)](https://github.com/iTPr0/tailremote/releases)
 [![Licença](https://img.shields.io/badge/AGPL--3.0-3fb950?style=flat-square&logo=gnu)](LICENSE)
 
 </div>
 
-TailRemote é um host nativo que transforma qualquer navegador em cliente de acesso remoto — sem instalar apps, sem relay, sem conta. HEVC por hardware até 120fps, P2P via WebRTC.
+<div align="center">
+O TailRemote é um software de acesso remoto de código aberto (licença AGPL-3.0) com host nativo ultraleve, feito para conexões ponto a ponto de baixa latência via Tailscale, LAN ou VPN.
+</div>
+
+<br/>
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg" />
+  <img src="docs/assets/hero-dark.svg" width="900" alt="TailRemote: under-0.5 MB native macOS, Windows, and Omarchy (Arch Linux · Hyprland) remote desktop host streaming 120fps hardware HEVC via P2P WebRTC to any browser over Tailscale or LAN" />
+</picture>
+</div>
 
 <div align="center">
 
 ## Download
 
-| | Windows | macOS | Linux |
-| :--- | :--- | :--- | :--- |
+|                | Windows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | macOS                                                                                                                                                                                 | Linux                                                                                                                                                                                          |
+| :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Instalador** | [![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4OCA4OCI%2BPHJlY3QgeD0iMCIgeT0iMCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiBmaWxsPSJ3aGl0ZSIvPjxyZWN0IHg9IjQ4IiB5PSIwIiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9IndoaXRlIi8%2BPHJlY3QgeD0iMCIgeT0iNDgiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgZmlsbD0id2hpdGUiLz48cmVjdCB4PSI0OCIgeT0iNDgiIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgZmlsbD0id2hpdGUiLz48L3N2Zz4%3D)](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) | [![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.dmg) | [![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)](https://github.com/iTPr0/tailremote/releases/latest/download/tailremote-x86_64.pkg.tar.zst) |
-| **Portátil** | [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64.zip) | [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.zip) | — |
-| **Tamanho** | 500 KB | 580 KB | 280 KB |
+| **Portátil**   | [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64.zip)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.zip)                                                                                              | —                                                                                                                                                                                              |
+| **Tamanho**    | 500 KB                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 580 KB                                                                                                                                                                                | 280 KB                                                                                                                                                                                         |
 
 </div>
 
@@ -53,13 +63,13 @@ flowchart LR
 
 ## Comparação
 
-| | TailRemote | TeamViewer | RustDesk |
-| :--- | :--- | :--- | :--- |
-| **Cliente no navegador** | ✅ | Web (conta) | Web (Pro) |
-| **Tamanho do host** | 0,5 MB | 100 MB+ | 20 MB |
-| **Sem relay** | ✅ | ❌ | Auto-hospedado |
-| **HEVC 120fps** | ✅ | ❌ | Parcial |
-| **Senha + aprovação** | ✅ (fork) | Pago | ❌ |
+|                          | TailRemote | TeamViewer  | RustDesk       |
+| :----------------------- | :--------- | :---------- | :------------- |
+| **Cliente no navegador** | ✅         | Web (conta) | Web (Pro)      |
+| **Tamanho do host**      | 0,5 MB     | 100 MB+     | 20 MB          |
+| **Sem relay**            | ✅         | ❌          | Auto-hospedado |
+| **HEVC 120fps**          | ✅         | ❌          | Parcial        |
+| **Senha + aprovação**    | ✅ (fork)  | Pago        | ❌             |
 
 ## CLI
 
@@ -98,7 +108,7 @@ cmake --build linux/build
 <div align="center">
 
 <small>
-AGPL-3.0 · Fork por <a href="https://github.com/iTPr0">iTPr0</a> · Original por <a href="https://lewiso.com/about">Lewis Orton</a>
+AGPL-3.0 · Fork por <a href="https://github.com/iTPr0/tailremote">iTPr0</a> · Original por <a href="https://github.com/LewisOrton/tailremote">Lewis Orton</a>
 </small>
 
 </div>
