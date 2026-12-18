@@ -23,7 +23,8 @@ static void testAllLocalesAndKeys() {
         "en", "zh-Hans", "zh-Hant", "ja", "ko", "de", "fr", "es", "pt"
     };
     const size_t keyCount = static_cast<size_t>(Key::Count);
-    const size_t localizedCount = static_cast<size_t>(Key::DirectStatusNoInterface);
+    const size_t englishOnlyStart = static_cast<size_t>(Key::DirectStatusNoInterface);
+    const size_t englishOnlyEnd = static_cast<size_t>(Key::ApprovalRequestTitle);
 
     for (const char* lang : kLocales) {
         CHECK(isSupportedLanguage(lang));
@@ -35,7 +36,7 @@ static void testAllLocalesAndKeys() {
             CHECK(!utf8.empty());
             CHECK(toWide(utf8) == val);
 
-            if (k >= localizedCount && std::string_view(lang) != "en") {
+            if (k >= englishOnlyStart && k < englishOnlyEnd && std::string_view(lang) != "en") {
                 CHECK(val == tr("en", key));
             }
         }
