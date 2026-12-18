@@ -647,4 +647,13 @@ final class HubViewModel {
             }
         }
     }
+
+    func deletePeer(_ peer: DesktopPeer) {
+        let dns = peer.url?.host ?? ""
+        WakeOnLAN.hidePeer(id: peer.id, dns: dns)
+        WakeOnLAN.removeCachedPeer(id: peer.id, dns: dns)
+        peers.removeAll { $0.id == peer.id }
+        onPeersUpdated(peers)
+        refreshPeers(skipSync: true, background: true)
+    }
 }

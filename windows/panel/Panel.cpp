@@ -9,6 +9,7 @@ ShareTab shareTab = ShareTab::Tailscale;
 std::vector<Control> controls(FirstPeer);
 int hovered = 0, pressedControl = 0, focused = 0;
 int pressedPeerRelay = -1;
+int pressedPeerDelete = -1, hoveredPeerDelete = -1;
 bool keyboardFocus = false;
 float tabAnim = 0;
 HWND tooltipHwnd = nullptr;
@@ -53,6 +54,15 @@ static std::vector<int> focusOrder() {
 static int hitPeerRelay(POINT pt) {
     for (size_t i = 0; i < peers.size(); ++i) {
         RECT rc = peerRelayLinkRect(i);
+        if (!IsRectEmpty(&rc) && PtInRect(&rc, pt))
+            return int(i);
+    }
+    return -1;
+}
+
+static int hitPeerDelete(POINT pt) {
+    for (size_t i = 0; i < peers.size(); ++i) {
+        RECT rc = peerDeleteRect(i);
         if (!IsRectEmpty(&rc) && PtInRect(&rc, pt))
             return int(i);
     }
@@ -123,6 +133,15 @@ static LRESULT onCreate(HWND w) {
 
 static LRESULT onLeftButtonDown(HWND w, LPARAM b) {
     POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+    if (int delIdx = hitPeerDelete(pt); delIdx >= 0) {
+        SetFocus(w);
+        pressedPeerDelete = delIdx;
+        pressedControl = 0;
+        pressedPeerRelay = -1;
+        keyboardFocus = false;
+        SetCapture(w);
+        return 0;
+    }
     if (int relayIdx = hitPeerRelay(pt); relayIdx >= 0) {
         SetFocus(w);
         pressedPeerRelay = relayIdx;
@@ -145,13 +164,20 @@ static LRESULT onLeftButtonDown(HWND w, LPARAM b) {
 
 static LRESULT onLeftButtonUp(HWND w, LPARAM b) {
     POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+    int delIdx = pressedPeerDelete;
+    pressedPeerDelete = -1;
     int relayIdx = pressedPeerRelay;
     pressedPeerRelay = -1;
     int id = pressedControl;
     pressedControl = 0;
     if (GetCapture() == w) ReleaseCapture();
     hovered = hitControl(pt);
+    hoveredPeerDelete = hitPeerDelete(pt);
     InvalidateRect(w, nullptr, FALSE);
+    if (delIdx >= 0) {
+        if (delIdx == hoveredPeerDelete) removePeerAt(size_t(delIdx));
+        return 0;
+    }
     if (relayIdx >= 0) {
         if (relayIdx == hitPeerRelay(pt)) openTroubleshootingDocs();
         return 0;
@@ -197,8 +223,10 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
     case WM_MOUSEMOVE: {
         POINT pt{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
         int id = hitControl(pt);
-        if (hovered != id) {
+        int del = hitPeerDelete(pt);
+        if (hovered != id || hoveredPeerDelete != del) {
             hovered = id;
+            hoveredPeerDelete = del;
             InvalidateRect(w, nullptr, FALSE);
         }
         TRACKMOUSEEVENT track{sizeof track, TME_LEAVE, w};
@@ -209,7 +237,7 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
         if (LOWORD(b) == HTCLIENT) {
             POINT pt{};
             if (GetCursorPos(&pt) && ScreenToClient(w, &pt) &&
-                hitPeerRelay(pt) >= 0) {
+                (hitPeerRelay(pt) >= 0 || hitPeerDelete(pt) >= 0)) {
                 SetCursor(LoadCursorW(nullptr, IDC_HAND));
                 return TRUE;
             }
@@ -218,6 +246,7 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
     }
     case WM_MOUSELEAVE:
         hovered = 0;
+        hoveredPeerDelete = -1;
         InvalidateRect(w, nullptr, FALSE);
         return 0;
     case WM_LBUTTONDOWN:
@@ -227,6 +256,7 @@ LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
     case WM_CAPTURECHANGED:
         pressedControl = 0;
         pressedPeerRelay = -1;
+        pressedPeerDelete = -1;
         InvalidateRect(w, nullptr, FALSE);
         return 0;
     case WM_SETFOCUS:

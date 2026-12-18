@@ -400,4 +400,41 @@ enum WakeOnLAN {
             ?? peers.first { $0.dns.split(separator: ".").first?.lowercased() == lower }
             ?? peers.first { $0.name.lowercased().contains(lower) || $0.dns.lowercased().contains(lower) }
     }
+
+    // MARK: - Hidden Peers (removed from My Devices)
+
+    static func loadHiddenPeers(from url: URL = SettingsStore.defaultURL) -> Set<String> {
+        Set((SettingsStore.readDictionary(from: url)["hiddenPeers"] as? [Any])?.compactMap { $0 as? String } ?? [])
+    }
+
+    static func nodeIsHidden(_ node: TSAccess.Node, hidden: Set<String>) -> Bool {
+        hidden.contains(node.ID) || hidden.contains(node.DNSName)
+    }
+
+    static func hidePeer(id: String, dns: String = "", from url: URL = SettingsStore.defaultURL) {
+        let keys = [id, dns].filter { !$0.isEmpty }
+        guard !keys.isEmpty else { return }
+        try? SettingsStore.update(at: url) { root in
+            var list = (root["hiddenPeers"] as? [Any])?.compactMap { $0 as? String } ?? []
+            for key in keys where !list.contains(key) {
+                if list.count >= 64 { list.removeFirst() }
+                list.append(key)
+            }
+            root["hiddenPeers"] = list
+        }
+    }
+
+    static func removeCachedPeer(id: String, dns: String = "", from url: URL = SettingsStore.defaultURL) {
+        try? SettingsStore.update(at: url) { root in
+            guard var map = root["wolPeers"] as? [String: Any] else { return }
+            map.removeValue(forKey: id)
+            if !dns.isEmpty {
+                let dnsKeys = map.compactMap { key, value -> String? in
+                    ((value as? [String: Any])?["dns"] as? String) == dns ? key : nil
+                }
+                for key in dnsKeys { map.removeValue(forKey: key) }
+            }
+            root["wolPeers"] = map
+        }
+    }
 }

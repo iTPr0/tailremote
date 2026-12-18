@@ -50,7 +50,7 @@ constexpr UINT fetched = WM_APP + 1, discovered = WM_APP + 2, serviceDone = WM_A
                directToggleStepDone = WM_APP + 8, vddStageMsg = WM_APP + 9, vddInstallDone = WM_APP + 10,
                vddActionDone = WM_APP + 11, triggerManualUpdateCheck = WM_APP + 20,
                triggerSilentUpdateCheck = WM_APP + 21, uiaActivateMsg = WM_APP + 22,
-               wakeDone = WM_APP + 23;
+               wakeDone = WM_APP + 23, peerRemoved = WM_APP + 24;
 
 enum ID {
     QR = 10,

@@ -14,6 +14,7 @@ struct Control {
 extern std::vector<Control> controls;
 extern int hovered, pressedControl, focused;
 extern int pressedPeerRelay;
+extern int pressedPeerDelete, hoveredPeerDelete;
 extern bool keyboardFocus;
 extern float tabAnim;
 extern HWND tooltipHwnd;
@@ -23,6 +24,7 @@ void applyTextRenderingParams();
 void activate(int id);
 void connectPeer(size_t i);
 void wakePeerAt(size_t i);
+void removePeerAt(size_t i);
 extern bool startupShowVddGuide, startupManualCheck, startupSilentCheck;
 extern std::string appliedLanguage;
 extern std::optional<QrCode> directQr;
@@ -51,6 +53,10 @@ struct WakeDonePayload {
     std::wstring key;
     bool ok = false;
     std::wstring text;
+};
+struct PeerRemovePayload {
+    bool ok = false;
+    std::wstring dns;
 };
 extern tv::FlatMap<std::wstring, bool> wakingPeers;
 extern tv::FlatMap<std::wstring, PeerWakeFeedback> peerWakeFeedback;
@@ -132,6 +138,7 @@ float peerActionButtonWidth(int rowWidthPx);
 bool peerRelayInfo(const Peer &peer, std::string &regionOut);
 std::wstring peerRelaySubtitle(const Peer &peer, std::string &relayTagOut);
 RECT peerRelayLinkRect(size_t index);
+RECT peerDeleteRect(size_t index);
 void openTroubleshootingDocs();
 
 // PanelMessages.cpp

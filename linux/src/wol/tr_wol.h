@@ -12,6 +12,7 @@ extern "C" {
 #define TR_WOL_PORT             9
 #define TR_WOL_MAX_PEER_LANS    4
 #define TR_WOL_MAX_CACHED_PEERS 64
+#define TR_WOL_MAX_HIDDEN_PEERS 64
 #define TR_WOL_WAKE_DEADLINE_MS 12000
 
 typedef struct {
@@ -95,6 +96,12 @@ bool tr_wol_cache_find_query(const tr_wol_cached_peer_t *entries, size_t count,
                              const char *query, tr_wol_cached_peer_t *out);
 size_t tr_wol_resolve_interfaces(const char *query, const tr_wol_cached_peer_t *cached,
                                  tr_lan_iface_t *out, size_t cap);
+
+/* Hidden peers: devices the user removed from "My Devices". Keys are peer ids
+ * or dns names stored as a JSON array in peer-hidden.json. */
+size_t tr_wol_hidden_load(char (*out)[256], size_t cap);
+bool tr_wol_hidden_add(const char *id, const char *dns);
+bool tr_wol_cache_remove_peer(const char *id, const char *dns);
 
 int tr_wol_validate_request(bool is_direct, bool is_local,
                             const char *body_json, size_t body_len,

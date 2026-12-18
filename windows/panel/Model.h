@@ -428,4 +428,18 @@ inline WakeCallResult wakePeer(const std::string &peerKey) {
     if (res.error.empty()) res.error = "Could not send Wake-on-LAN packet.";
     return res;
 }
+inline bool removePeer(const std::string &id, const std::string &dns) {
+    Internet http(WinHttpOpen(L"TailRemote", WINHTTP_ACCESS_TYPE_NO_PROXY, nullptr, nullptr, 0),
+                  WinHttpCloseHandle);
+    if (!http) return false;
+    WinHttpSetTimeouts(http.get(), 2000, 2000, 2000, 5000);
+    Internet conn(WinHttpConnect(http.get(), L"127.0.0.1", apiPort(), 0), WinHttpCloseHandle);
+    if (!conn) return false;
+    auto bodyDoc = tv::MutJsonDoc::object();
+    if (!id.empty()) bodyDoc.root().set("id", id);
+    if (!dns.empty()) bodyDoc.root().set("dns", dns);
+    std::string body = bodyDoc.dump();
+    auto doc = request(conn.get(), L"/api/peers/remove", body);
+    return doc && doc.isObject() && doc.root().boolean("ok", false);
+}
 } // namespace panel

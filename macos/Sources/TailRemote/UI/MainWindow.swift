@@ -517,6 +517,7 @@ final class HubViewController: NSViewController {
                         onConnect: { [weak self] targetPeer in self?.model.connect(to: targetPeer) },
                         onWake: { [weak self] targetPeer in self?.model.wake(peer: targetPeer) },
                         onCopyURL: { [weak self] targetPeer in self?.model.copyPeerURL(targetPeer) },
+                        onDelete: { [weak self] targetPeer in self?.confirmDeletePeer(targetPeer) },
                         onOpenTroubleshooting: { [weak self] in
                             guard let self else { return }
                             NSWorkspace.shared.open(self.troubleshootingURL())
@@ -541,6 +542,17 @@ final class HubViewController: NSViewController {
                 lang: lang
             )
         }
+    }
+
+    private func confirmDeletePeer(_ peer: DesktopPeer) {
+        let alert = NSAlert()
+        alert.messageText = AppLanguage.shared.t("devices.removeTitle")
+        alert.informativeText = AppLanguage.shared.t("devices.removeMessage", ["name": peer.name])
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: AppLanguage.shared.t("devices.removeConfirm"))
+        alert.addButton(withTitle: AppLanguage.shared.t("devices.removeCancel"))
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        model.deletePeer(peer)
     }
 
     func naturalContentHeight() -> CGFloat {

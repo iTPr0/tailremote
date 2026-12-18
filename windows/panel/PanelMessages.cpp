@@ -230,6 +230,31 @@ LRESULT handlePanelAppMessage(HWND w, UINT msg, WPARAM a, LPARAM b) {
             invalidateControl(id);
         return 0;
     }
+    case peerRemoved: {
+        std::unique_ptr<PeerRemovePayload> payload(reinterpret_cast<PeerRemovePayload *>(b));
+        if (!window || !IsWindow(w) || !payload)
+            return 0;
+        if (payload->ok) {
+            auto it = std::find_if(peers.begin(), peers.end(),
+                                   [&](const Peer &p) { return p.dns == payload->dns; });
+            if (it != peers.end()) peers.erase(it);
+            connectingPeers.erase(payload->dns);
+            pendingConnectPeers.erase(payload->dns);
+            peerWakeFeedback.erase(payload->dns);
+            wakingPeers.erase(payload->dns);
+            if (focused >= FirstPeer) focused = Login;
+            if (hovered >= FirstPeer) hovered = 0;
+            if (pressedControl >= FirstPeer) pressedControl = 0;
+            pressedPeerRelay = -1;
+            pressedPeerDelete = -1;
+            hoveredPeerDelete = -1;
+            render(true);
+        } else {
+            MessageBoxW(window, T(tv::i18n::Key::DeviceRemoveFailed).c_str(),
+                        T(tv::i18n::Key::AppTitle).c_str(), MB_ICONWARNING);
+        }
+        return 0;
+    }
     case updateChecked: {
         std::unique_ptr<tv::updater::CheckResult> res((tv::updater::CheckResult *)b);
         updateCheckBusy = false;

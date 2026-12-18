@@ -336,9 +336,23 @@ tr_rect_t tr_panel_peer_action_btn_rect(const tr_rect_t *row) {
     return r;
 }
 
-tr_rect_t tr_panel_peer_name_hit_rect(const tr_rect_t *row, const tr_rect_t *btn) {
+tr_rect_t tr_panel_peer_remove_btn_rect(const tr_rect_t *row, bool has_action) {
+    double bw = 26.0;
+    double bh = 26.0;
+    double right = has_action
+        ? (row->x + row->w - ((double)TR_CARD_PAD - 1.0) - (double)TR_PEER_ACTION_W - 8.0)
+        : (row->x + row->w - ((double)TR_CARD_PAD - 1.0));
+    tr_rect_t r = {
+        right - bw,
+        row->y + (row->h - bh) * 0.5,
+        bw, bh
+    };
+    return r;
+}
+
+tr_rect_t tr_panel_peer_name_hit_rect(const tr_rect_t *row, const tr_rect_t *rem) {
     double x = row->x + 60.0;
-    double w = btn->x - x - 12.0;
+    double w = rem->x - x - 8.0;
     if (w < 40.0) w = 40.0;
     tr_rect_t r = { x, row->y + 8.0, w, 22.0 };
     return r;
@@ -430,7 +444,8 @@ tr_hit_t tr_panel_hit_test(const tr_layout_t *l, const tr_panel_state_t *st,
             if (rect_contains(row, x, y)) {
                 bool has_action = st->peers[i].online || st->peers[i].can_wake;
                 tr_rect_t btn = tr_panel_peer_action_btn_rect(&row);
-                tr_rect_t name_r = tr_panel_peer_name_hit_rect(&row, &btn);
+                tr_rect_t rem = tr_panel_peer_remove_btn_rect(&row, has_action);
+                tr_rect_t name_r = tr_panel_peer_name_hit_rect(&row, &rem);
                 if (!has_action) {
                     size_t nlen = strlen(st->peers[i].hostname);
                     double est_w = (double)nlen * 8.5 + 8.0;
@@ -438,7 +453,9 @@ tr_hit_t tr_panel_hit_test(const tr_layout_t *l, const tr_panel_state_t *st,
                     if (est_w < name_r.w) name_r.w = est_w;
                 }
                 h.peer_index = (int)i;
-                if (has_action && rect_contains(btn, x, y)) {
+                if (rect_contains(rem, x, y)) {
+                    h.kind = TR_HIT_PEER_REMOVE;
+                } else if (has_action && rect_contains(btn, x, y)) {
                     h.kind = TR_HIT_PEER_ACTION;
                 } else if (st->peers[i].url[0] && rect_contains(name_r, x, y)) {
                     h.kind = TR_HIT_PEER_NAME;

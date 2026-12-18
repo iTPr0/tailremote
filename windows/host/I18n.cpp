@@ -153,7 +153,10 @@ constexpr char kEnBlob[] =
     "Tailscale connection hit an unexpected issue.\0"
     "Access Request\0"
     "{ip} is requesting access to this PC.\nApprove this device?\0"
-    "A device is requesting access. Open TailRemote to approve or deny.\0";
+    "A device is requesting access. Open TailRemote to approve or deny.\0"
+    "Remove device\0"
+    "Remove {name} from your devices? It won't appear here again.\0"
+    "Could not remove the device. Try again.\0";
 
 constexpr char kZhHansBlob[] =
     "TailRemote\0"
@@ -257,7 +260,10 @@ constexpr char kZhHansBlob[] =
     "Tailscale connection hit an unexpected issue.\0"
     "访问请求\0"
     "{ip} 正在请求访问此电脑。\n批准此设备？\0"
-    "有设备正在请求访问。请打开 TailRemote 批准或拒绝。\0";
+    "有设备正在请求访问。请打开 TailRemote 批准或拒绝。\0"
+    "移除设备\0"
+    "从您的设备中移除 {name}？它将不再显示在这里。\0"
+    "无法移除设备，请重试。\0";
 
 constexpr char kZhHantBlob[] =
     "TailRemote\0"
@@ -361,7 +367,10 @@ constexpr char kZhHantBlob[] =
     "Tailscale connection hit an unexpected issue.\0"
     "存取請求\0"
     "{ip} 正在要求存取此電腦。\n核准此裝置？\0"
-    "有裝置正在要求存取。請開啟 TailRemote 核准或拒絕。\0";
+    "有裝置正在要求存取。請開啟 TailRemote 核准或拒絕。\0"
+    "移除裝置\0"
+    "從您的裝置中移除 {name}？它將不再顯示在這裡。\0"
+    "無法移除裝置，請再試一次。\0";
 
 constexpr char kJaBlob[] =
     "TailRemote\0"
@@ -465,7 +474,10 @@ constexpr char kJaBlob[] =
     "Tailscale connection hit an unexpected issue.\0"
     "アクセス要求\0"
     "{ip} がこの PC へのアクセスを要求しています。\nこのデバイスを承認しますか？\0"
-    "デバイスがアクセスを要求しています。TailRemote を開いて承認または拒否してください。\0";
+    "デバイスがアクセスを要求しています。TailRemote を開いて承認または拒否してください。\0"
+    "デバイスを削除\0"
+    "{name} をデバイス一覧から削除しますか？以降はここに表示されません。\0"
+    "デバイスを削除できませんでした。もう一度お試しください。\0";
 
 constexpr char kKoBlob[] =
     "TailRemote\0"
@@ -569,7 +581,10 @@ constexpr char kKoBlob[] =
     "Tailscale connection hit an unexpected issue.\0"
     "접근 요청\0"
     "{ip}에서 이 PC에 대한 접근을 요청하고 있습니다.\n이 디바이스를 승인하시겠습니까?\0"
-    "디바이스가 접근을 요청하고 있습니다. TailRemote를 열어 승인하거나 거부하세요.\0";
+    "디바이스가 접근을 요청하고 있습니다. TailRemote를 열어 승인하거나 거부하세요.\0"
+    "기기 삭제\0"
+    "디바이스 목록에서 {name}을(를) 삭제할까요? 다시 표시되지 않습니다.\0"
+    "기기를 삭제할 수 없습니다. 다시 시도하세요.\0";
 
 constexpr char kDeBlob[] =
     "TailRemote\0"
@@ -673,7 +688,10 @@ constexpr char kDeBlob[] =
     "Tailscale connection hit an unexpected issue.\0"
     "Zugriffsanfrage\0"
     "{ip} fordert Zugriff auf diesen PC an.\nDieses Gerät zulassen?\0"
-    "Ein Gerät fordert Zugriff an. Öffne TailRemote, um zuzulassen oder abzulehnen.\0";
+    "Ein Gerät fordert Zugriff an. Öffne TailRemote, um zuzulassen oder abzulehnen.\0"
+    "Gerät entfernen\0"
+    "{name} aus deinen Geräten entfernen? Es wird hier nicht mehr angezeigt.\0"
+    "Gerät konnte nicht entfernt werden. Erneut versuchen.\0";
 
 constexpr char kFrBlob[] =
     "TailRemote\0"
@@ -777,7 +795,10 @@ constexpr char kFrBlob[] =
     "Tailscale connection hit an unexpected issue.\0"
     "Demande d’accès\0"
     "{ip} demande l’accès à ce PC.\nApprouver cet appareil ?\0"
-    "Un appareil demande l’accès. Ouvrez TailRemote pour approuver ou refuser.\0";
+    "Un appareil demande l’accès. Ouvrez TailRemote pour approuver ou refuser.\0"
+    "Supprimer l’appareil\0"
+    "Supprimer {name} de vos appareils ? Il n’apparaîtra plus ici.\0"
+    "Impossible de supprimer l’appareil. Réessayez.\0";
 
 constexpr char kEsBlob[] =
     "TailRemote\0"
@@ -881,7 +902,10 @@ constexpr char kEsBlob[] =
     "Tailscale connection hit an unexpected issue.\0"
     "Solicitud de acceso\0"
     "{ip} está solicitando acceso a este PC.\n¿Aprobar este dispositivo?\0"
-    "Un dispositivo está solicitando acceso. Abre TailRemote para aprobar o denegar.\0";
+    "Un dispositivo está solicitando acceso. Abre TailRemote para aprobar o denegar.\0"
+    "Eliminar dispositivo\0"
+    "¿Eliminar {name} de tus dispositivos? No volverá a aparecer aquí.\0"
+    "No se pudo eliminar el dispositivo. Inténtalo de nuevo.\0";
 
 constexpr char kPtBlob[] =
     "TailRemote\0"
@@ -985,7 +1009,10 @@ constexpr char kPtBlob[] =
     "Tailscale connection hit an unexpected issue.\0"
     "Solicitação de acesso\0"
     "{ip} está solicitando acesso a este PC.\nAprovar este dispositivo?\0"
-    "Um dispositivo está solicitando acesso. Abra o TailRemote para aprovar ou negar.\0";
+    "Um dispositivo está solicitando acesso. Abra o TailRemote para aprovar ou negar.\0"
+    "Remover dispositivo\0"
+    "Remover {name} dos seus dispositivos? Ele não aparecerá mais aqui.\0"
+    "Não foi possível remover o dispositivo. Tente novamente.\0";
 
 struct LocaleBlob {
     const char* data;

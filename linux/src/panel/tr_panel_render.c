@@ -315,7 +315,8 @@ void tr_panel_render(const tr_gfx_t *g, cairo_t *cr, int scale,
 
             bool row_hot = ((hovered.kind == TR_HIT_PEER_ROW ||
                              hovered.kind == TR_HIT_PEER_NAME ||
-                             hovered.kind == TR_HIT_PEER_ACTION) &&
+                             hovered.kind == TR_HIT_PEER_ACTION ||
+                             hovered.kind == TR_HIT_PEER_REMOVE) &&
                             hovered.peer_index == (int)i);
             if (row_hot) {
                 tr_panel_set_color(g, cr, pal->hover);
@@ -340,13 +341,17 @@ void tr_panel_render(const tr_gfx_t *g, cairo_t *cr, int scale,
 
             bool has_action = peer->online || peer->can_wake;
             tr_rect_t btn = tr_panel_peer_action_btn_rect(&row);
+            tr_rect_t rem = tr_panel_peer_remove_btn_rect(&row, has_action);
             bool btn_hot = (has_action && hovered.kind == TR_HIT_PEER_ACTION && hovered.peer_index == (int)i);
             bool btn_prs = (has_action && pressed.kind == TR_HIT_PEER_ACTION && pressed.peer_index == (int)i);
+            bool rem_hot = (hovered.kind == TR_HIT_PEER_REMOVE && hovered.peer_index == (int)i);
+            bool rem_prs = (pressed.kind == TR_HIT_PEER_REMOVE && pressed.peer_index == (int)i);
+            bool rem_pending = ((int)i == st->pending_remove_idx &&
+                                now_ms < st->pending_remove_until_ms);
 
             double text_x = row.x + 60.0;
-            double text_w = has_action
-                ? (btn.x - text_x - 12.0)
-                : ((row.x + row.w - ((double)TR_CARD_PAD - 1.0)) - text_x);
+            double text_w = (rem.x - 8.0) - text_x;
+            if (text_w < 40.0) text_w = 40.0;
             tr_panel_draw_text_box(g, cr, peer->hostname, text_x, row.y + 9.0, text_w, 21.0,
                                    &f_peer, peer->online ? pal->fg : pal->fg_secondary);
 
@@ -426,6 +431,30 @@ void tr_panel_render(const tr_gfx_t *g, cairo_t *cr, int scale,
                 bool waking = (now_ms < peer->waking_until_ms);
                 tr_panel_draw_secondary_btn(g, cr, btn, waking ? "Waking..." : "Wake",
                                             waking, btn_hot, btn_prs, &f_pbtn, pal);
+            }
+
+            /* Remove (×) button — second click within the window confirms */
+            {
+                double rcx = rem.x + rem.w * 0.5;
+                double rcy = rem.y + rem.h * 0.5;
+                tr_rgba_t rem_bg = rem_pending
+                    ? pal->destructive
+                    : (rem_hot || rem_prs ? pal->hover : tr_panel_rgba_make(0, 0, 0, 0));
+                tr_panel_fill_stroke_rounded_rect(g, cr, rem.x, rem.y, rem.w, rem.h,
+                                                  rem.w * 0.5, rem_bg,
+                                                  rem_pending ? tr_panel_rgba_make(0, 0, 0, 0)
+                                                              : pal->border,
+                                                  rem_pending ? 0.0 : 1.0);
+                tr_rgba_t rem_fg = rem_pending
+                    ? tr_panel_pick_wcag_button_fg(pal->destructive)
+                    : (rem_hot || rem_prs ? pal->fg : pal->fg_muted);
+                tr_panel_set_color(g, cr, rem_fg);
+                g->set_line_width(cr, 1.6);
+                g->move_to(cr, rcx - 4.5, rcy - 4.5);
+                g->line_to(cr, rcx + 4.5, rcy + 4.5);
+                g->move_to(cr, rcx + 4.5, rcy - 4.5);
+                g->line_to(cr, rcx - 4.5, rcy + 4.5);
+                g->stroke(cr);
             }
         }
 

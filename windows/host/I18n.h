@@ -142,6 +142,11 @@ enum class Key {
     ApprovalRequestBodyFmt, // "{ip} is requesting access to this PC.\nApprove this device?"
     ApprovalNotifyBody,     // tray balloon when a device requests access
 
+    // Peer removal (My Devices)
+    DeviceRemoveTitle,
+    DeviceRemoveBodyFmt, // "Remove {name} from your devices? It won't appear here again."
+    DeviceRemoveFailed,
+
     Count
 };
 

@@ -511,6 +511,33 @@ static void action_peer_copy_url(tr_wl_panel_t *p, int idx) {
     }
 }
 
+static void action_remove_peer(tr_wl_panel_t *p, int idx) {
+    if (idx < 0 || (size_t)idx >= p->state.peer_count) return;
+    int64_t now = tr_panel_monotonic_ms();
+    tr_panel_peer_t *peer = &p->state.peers[idx];
+
+    /* First click arms the confirm state; second click within 3.5s removes. */
+    if (p->state.pending_remove_idx != idx || now >= p->state.pending_remove_until_ms) {
+        p->state.pending_remove_idx = idx;
+        p->state.pending_remove_until_ms = now + 3500;
+        tr_panel_show_toast(p, "Click remove again to confirm", 2000);
+        p->dirty = true;
+        return;
+    }
+    p->state.pending_remove_idx = -1;
+    p->state.pending_remove_until_ms = 0;
+
+    if (p->cfg.fuzz_steps == 0) {
+        (void)tr_wol_hidden_add(peer->id, peer->dns);
+        (void)tr_wol_cache_remove_peer(peer->id, peer->dns);
+    }
+    memmove(&p->state.peers[idx], &p->state.peers[idx + 1],
+            (p->state.peer_count - (size_t)idx - 1) * sizeof(tr_panel_peer_t));
+    p->state.peer_count--;
+    tr_panel_relayout(p);
+    tr_panel_show_toast(p, "Device removed", 1600);
+}
+
 void tr_panel_handle_click(tr_wl_panel_t *p, tr_hit_t hit) {
     if (p->state.port_editing && hit.kind != TR_HIT_DIRECT_PORT) {
         p->state.port_editing = false;
@@ -577,6 +604,9 @@ void tr_panel_handle_click(tr_wl_panel_t *p, tr_hit_t hit) {
     case TR_HIT_PEER_ACTION:
     case TR_HIT_PEER_ROW:
         tr_panel_action_peer_click(p, hit.peer_index);
+        break;
+    case TR_HIT_PEER_REMOVE:
+        action_remove_peer(p, hit.peer_index);
         break;
     default:
         break;

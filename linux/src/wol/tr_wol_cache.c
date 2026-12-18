@@ -19,6 +19,142 @@ static bool wol_cache_file_path(char *out, size_t cap) {
     return n > 0 && (size_t)n < cap;
 }
 
+static bool hidden_peers_file_path(char *out, size_t cap) {
+    const char *override = getenv("TAILREMOTE_HIDDEN_PEERS_PATH");
+    if (override && override[0]) {
+        int n = snprintf(out, cap, "%s", override);
+        return n > 0 && (size_t)n < cap;
+    }
+    char dir[PATH_MAX];
+    if (!tr_settings_config_dir(dir, sizeof(dir))) return false;
+    int n = snprintf(out, cap, "%s/peer-hidden.json", dir);
+    return n > 0 && (size_t)n < cap;
+}
+
+static bool hidden_key_list_contains(char keys[][256], size_t count, const char *key) {
+    if (!key || !key[0]) return false;
+    for (size_t i = 0; i < count; ++i) {
+        if (strcmp(keys[i], key) == 0) return true;
+    }
+    return false;
+}
+
+static bool peer_matches_hidden_keys(char keys[][256], size_t count,
+                                     const char *id, const char *dns) {
+    if ((id && id[0] && hidden_key_list_contains(keys, count, id)) ||
+        (dns && dns[0] && hidden_key_list_contains(keys, count, dns))) {
+        return true;
+    }
+    return false;
+}
+
+size_t tr_wol_hidden_load(char (*out)[256], size_t cap) {
+    if (!out || cap == 0) return 0;
+    char path[PATH_MAX];
+    if (!hidden_peers_file_path(path, sizeof(path))) return 0;
+
+    FILE *fp = fopen(path, "rb");
+    if (!fp) return 0;
+    enum { kMaxBytes = 65536 };
+    char *buf = (char *)malloc(kMaxBytes);
+    if (!buf) {
+        fclose(fp);
+        return 0;
+    }
+    size_t n = fread(buf, 1, kMaxBytes - 1, fp);
+    fclose(fp);
+    if (n == 0) {
+        free(buf);
+        return 0;
+    }
+    buf[n] = '\0';
+
+    tr_jv_t *root = tr_json_parse(buf, n);
+    free(buf);
+    if (!tr_jv_is_arr(root)) {
+        tr_json_free(root);
+        return 0;
+    }
+
+    size_t count = 0;
+    size_t total = tr_jv_len(root);
+    for (size_t i = 0; i < total && count < cap; ++i) {
+        const char *key = tr_jv_str(tr_jv_at(root, i), NULL);
+        if (!key || !key[0]) continue;
+        snprintf(out[count], 256, "%s", key);
+        ++count;
+    }
+    tr_json_free(root);
+    return count;
+}
+
+static bool hidden_peers_save_unlocked(const char *path, char keys[][256], size_t count) {
+    tr_jb_t jb;
+    tr_jb_init(&jb, 256);
+    tr_jb_arr_begin(&jb);
+    for (size_t i = 0; i < count; ++i) {
+        if (!keys[i][0]) continue;
+        tr_jb_str(&jb, keys[i]);
+    }
+    tr_jb_arr_end(&jb);
+    size_t jlen = 0;
+    char *json = tr_jb_take(&jb, &jlen);
+    if (!json) return false;
+    bool ok = tr_settings_write_atomic_0600(path, json, jlen);
+    free(json);
+    return ok;
+}
+
+bool tr_wol_hidden_add(const char *id, const char *dns) {
+    if ((!id || !id[0]) && (!dns || !dns[0])) return false;
+    char path[PATH_MAX];
+    if (!hidden_peers_file_path(path, sizeof(path))) return false;
+    int lock_fd = tr_settings_lock_acquire(path);
+    if (lock_fd < 0) return false;
+
+    char keys[TR_WOL_MAX_HIDDEN_PEERS][256];
+    size_t count = tr_wol_hidden_load(keys, TR_WOL_MAX_HIDDEN_PEERS);
+    const char *adds[2] = { id, dns };
+    for (size_t a = 0; a < 2; ++a) {
+        const char *key = adds[a];
+        if (!key || !key[0] || hidden_key_list_contains(keys, count, key)) continue;
+        if (count >= TR_WOL_MAX_HIDDEN_PEERS) {
+            memmove(keys[0], keys[1], (TR_WOL_MAX_HIDDEN_PEERS - 1) * sizeof(keys[0]));
+            --count;
+        }
+        snprintf(keys[count++], 256, "%s", key);
+    }
+    bool ok = hidden_peers_save_unlocked(path, keys, count);
+    tr_settings_lock_release(lock_fd);
+    return ok;
+}
+
+bool tr_wol_cache_remove_peer(const char *id, const char *dns) {
+    if ((!id || !id[0]) && (!dns || !dns[0])) return false;
+    char path[PATH_MAX];
+    if (!wol_cache_file_path(path, sizeof(path))) return false;
+    int lock_fd = tr_settings_lock_acquire(path);
+    if (lock_fd < 0) return false;
+
+    tr_wol_cached_peer_t cache[TR_WOL_MAX_CACHED_PEERS];
+    size_t cache_n = tr_wol_cache_load(cache, TR_WOL_MAX_CACHED_PEERS);
+    size_t out_n = 0;
+    for (size_t i = 0; i < cache_n; ++i) {
+        const tr_wol_cached_peer_t *e = &cache[i];
+        bool match = (id && id[0] && e->id[0] && strcmp(e->id, id) == 0) ||
+                     (dns && dns[0] && e->dns[0] && strcmp(e->dns, dns) == 0) ||
+                     (dns && dns[0] && e->id[0] && strcmp(e->id, dns) == 0) ||
+                     (id && id[0] && e->dns[0] && strcmp(e->dns, id) == 0);
+        if (!match) {
+            if (out_n != i) cache[out_n] = cache[i];
+            ++out_n;
+        }
+    }
+    bool ok = wol_cache_save_unlocked(path, cache, out_n);
+    tr_settings_lock_release(lock_fd);
+    return ok;
+}
+
 void tr_wol_parse_lan_array(const tr_jv_t *lan_arr, tr_lan_iface_t *out,
                             size_t *count_out, size_t cap) {
     *count_out = 0;
@@ -180,7 +316,14 @@ bool tr_wol_cache_merge_and_save(const tr_wol_cached_peer_t *updates, size_t upd
 
     tr_wol_cached_peer_t cache[TR_WOL_MAX_CACHED_PEERS];
     size_t cache_n = tr_wol_cache_load(cache, TR_WOL_MAX_CACHED_PEERS);
+
+    char hidden[TR_WOL_MAX_HIDDEN_PEERS][256];
+    size_t hidden_n = tr_wol_hidden_load(hidden, TR_WOL_MAX_HIDDEN_PEERS);
+
     for (size_t i = 0; i < update_count; ++i) {
+        if (peer_matches_hidden_keys(hidden, hidden_n, updates[i].id, updates[i].dns)) {
+            continue;
+        }
         tr_wol_cache_upsert(cache, &cache_n, TR_WOL_MAX_CACHED_PEERS, &updates[i]);
     }
     bool ok = wol_cache_save_unlocked(path, cache, cache_n);

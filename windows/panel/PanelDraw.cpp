@@ -207,7 +207,11 @@ static void drawControl(int id) {
         float btnW = peerActionButtonWidth(bw);
         float btnH = pxf(28.0f);
         float btnX = float(bw) - pxf(15.0f) - btnW, btnY = (float(bh) - btnH) * 0.5f;
-        float textRight = hasAction ? btnX : (float(bw) - pxf(15.0f));
+        const float delSize = pxf(26.0f);
+        const float delRight = hasAction ? (btnX - pxf(8.0f)) : (float(bw) - pxf(15.0f));
+        const float delX = delRight - delSize;
+        const float delY = (float(bh) - delSize) * 0.5f;
+        float textRight = delX - pxf(8.0f);
 
         float iconSize = pxf(34.0f);
         float iconY = (float(bh) - iconSize) * 0.5f;
@@ -226,19 +230,19 @@ static void drawControl(int id) {
             auto dotBr = makeBrush(muted);
             rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(pxf(63.0f), pxf(38.0f)), dotR, dotR), dotBr.Get());
             drawText(formatOfflineSubtitle(peer), fmtSmall.Get(),
-                     pxf(71.0f), pxf(29.0f), std::max(pxf(50.0f), textRight - pxf(83.0f)), pxf(18.0f), muted);
+                     pxf(71.0f), pxf(29.0f), std::max(pxf(50.0f), delX - pxf(83.0f)), pxf(18.0f), muted);
         } else if (stalePeers) {
             float dotR = pxf(3.0f);
             auto dotBr = makeBrush(muted);
             rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(pxf(63.0f), pxf(38.0f)), dotR, dotR), dotBr.Get());
             drawText(T(tv::i18n::Key::DeviceLastSeenOnline), fmtSmall.Get(),
-                     pxf(71.0f), pxf(29.0f), std::max(pxf(50.0f), btnX - pxf(83.0f)), pxf(18.0f), muted);
+                     pxf(71.0f), pxf(29.0f), std::max(pxf(50.0f), delX - pxf(83.0f)), pxf(18.0f), muted);
         } else if (isControlling) {
             float dotR = pxf(3.0f);
             auto dotBr = makeBrush(accent);
             rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(pxf(63.0f), pxf(38.0f)), dotR, dotR), dotBr.Get());
             drawText(T(tv::i18n::Key::DeviceControlling), fmtSmall.Get(),
-                     pxf(71.0f), pxf(29.0f), std::max(pxf(50.0f), textRight - pxf(83.0f)), pxf(18.0f), muted);
+                     pxf(71.0f), pxf(29.0f), std::max(pxf(50.0f), delX - pxf(83.0f)), pxf(18.0f), muted);
         } else {
             std::string relayRegion;
             const bool isRelayed = peerRelayInfo(peer, relayRegion);
@@ -264,7 +268,7 @@ static void drawControl(int id) {
             if (isRelayed) {
                 const float iconR = pxf(5.5f);
                 const float iconGap = pxf(4.5f);
-                const float maxSubW = std::max(pxf(40.0f), btnX - subX - iconGap - iconR * 2.0f - pxf(10.0f));
+                const float maxSubW = std::max(pxf(40.0f), delX - subX - iconGap - iconR * 2.0f - pxf(10.0f));
                 const float textW = std::min(measureTextWidth(sub, fmtSmall.Get()), maxSubW);
                 drawText(sub, fmtSmall.Get(), subX, pxf(29.0f), maxSubW, pxf(18.0f), warnOrange);
                 const float cx = subX + textW + iconGap + iconR;
@@ -294,7 +298,7 @@ static void drawControl(int id) {
                 rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy + pxf(2.55f)), pxf(0.68f), pxf(0.68f)), qBr.Get());
             } else {
                 drawText(sub, fmtSmall.Get(), subX, pxf(29.0f),
-                         std::max(pxf(50.0f), btnX - subX - pxf(12.0f)), pxf(18.0f), isViewing ? good : muted);
+                         std::max(pxf(50.0f), delX - subX - pxf(12.0f)), pxf(18.0f), isViewing ? good : muted);
             }
         }
 
@@ -329,6 +333,24 @@ static void drawControl(int id) {
                 float startX = btnX + (btnW - labelW) * 0.5f;
                 drawText(connectLabel, fmtSemiBold.Get(), startX, btnY, labelW + pxf(2.0f), btnH, btnFg);
             }
+        }
+
+        const bool delHot = (hoveredPeerDelete == int(index));
+        const bool delPrs = (pressedPeerDelete == int(index));
+        if (delHot || delPrs) {
+            auto hbr = makeBrush(btnHover);
+            rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(delX + delSize * 0.5f, delY + delSize * 0.5f),
+                                          delSize * 0.5f, delSize * 0.5f),
+                            hbr.Get());
+        }
+        {
+            auto gbr = makeBrush((delHot || delPrs) ? warnOrange : muted, (delHot || delPrs) ? 1.0f : 0.7f);
+            auto st = roundStroke();
+            const float sw = std::max(1.2f, pxf(1.3f));
+            const float cx = delX + delSize * 0.5f, cy = delY + delSize * 0.5f;
+            const float rr = pxf(4.6f);
+            rt->DrawLine(D2D1::Point2F(cx - rr, cy - rr), D2D1::Point2F(cx + rr, cy + rr), gbr.Get(), sw, st.Get());
+            rt->DrawLine(D2D1::Point2F(cx + rr, cy - rr), D2D1::Point2F(cx - rr, cy + rr), gbr.Get(), sw, st.Get());
         }
     } else {
         bool primary = (id == Copy || id == DirCopyBtn);

@@ -72,6 +72,12 @@ std::vector<CachedPeerWol> loadCachedPeers();
 void cacheOnlinePeers(const std::vector<TailnetPeer>& peers);
 std::optional<CachedPeerWol> findCachedPeer(std::string_view query);
 
+// Peer removal: drops the wolPeers cache entry and records the peer in
+// "hiddenPeers" so it is filtered out of discovery until it is forgotten.
+std::vector<std::string> hiddenPeerKeys();
+bool peerHidden(const std::vector<std::string>& hidden, std::string_view id, std::string_view dns);
+bool forgetPeer(std::string_view id, std::string_view dns);
+
 WakeResult wakeInterfaces(
     const std::vector<LanInterface>& interfaces,
     std::string_view broadcastOverride,

@@ -82,6 +82,9 @@ typedef struct {
     tr_panel_peer_t peers[TR_TS_MAX_PEERS];
     size_t peer_count;
     bool peers_scanning;
+    /* Two-step peer removal confirm: index into peers[] and deadline */
+    int pending_remove_idx;
+    int64_t pending_remove_until_ms;
     char incoming_ips[16][64];
     size_t incoming_ip_count;
 

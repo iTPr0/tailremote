@@ -503,6 +503,24 @@ void wakePeerAt(size_t i) {
     }).detach();
 }
 
+void removePeerAt(size_t i) {
+    if (i >= peers.size()) return;
+    const Peer peer = peers[i];
+    auto body = tv::i18n::format(T(tv::i18n::Key::DeviceRemoveBodyFmt), L"{name}", peer.name);
+    int r = MessageBoxW(window, body.c_str(), T(tv::i18n::Key::DeviceRemoveTitle).c_str(),
+                        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
+    if (r != IDYES || !window || !IsWindow(window)) return;
+    const std::string id = peer.id;
+    const std::wstring dns = peer.dns;
+    HWND owner = window;
+    std::thread([owner, id, dns] {
+        bool ok = panel::removePeer(id, utf8(dns));
+        auto *payload = new PeerRemovePayload{ok, dns};
+        if (!PostMessageW(owner, peerRemoved, ok ? 1 : 0, reinterpret_cast<LPARAM>(payload)))
+            delete payload;
+    }).detach();
+}
+
 void activate(int id) {
     if (!id || !controls[id].visible || !controls[id].enabled) return;
     if (id >= FirstPeer) {

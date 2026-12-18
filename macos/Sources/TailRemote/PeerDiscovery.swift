@@ -233,7 +233,11 @@ enum PeerDiscovery {
                     return
                 }
             }
-            let desktopNodes = nodes.filter { ["macOS", "windows", "linux"].contains($0.OS) }
+            let hiddenPeers = WakeOnLAN.loadHiddenPeers(from: wolCacheURL)
+            let desktopNodes = nodes.filter {
+                ["macOS", "windows", "linux"].contains($0.OS) &&
+                !WakeOnLAN.nodeIsHidden($0, hidden: hiddenPeers)
+            }
             let cachedWOL = WakeOnLAN.loadCachedPeers(from: wolCacheURL)
             final class Collector: @unchecked Sendable {
                 let lock = NSLock()

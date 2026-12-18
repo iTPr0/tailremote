@@ -104,6 +104,11 @@ extension AppLanguage {
     time.minAgo
     time.hourAgo
     time.dayAgo
+    devices.remove
+    devices.removeTitle
+    devices.removeMessage
+    devices.removeConfirm
+    devices.removeCancel
     """
 
     private static let rawTables: [(String, String)] = [
@@ -175,6 +180,11 @@ extension AppLanguage {
         {n}m ago
         {n}h ago
         {n}d ago
+        Remove
+        Remove device?
+        "{name}" will be removed from My Devices and won't appear again.
+        Remove
+        Cancel
         """),
         ("zh-Hans", """
         TailRemote · 仅本地
@@ -244,6 +254,11 @@ extension AppLanguage {
         {n} 分钟前
         {n} 小时前
         {n} 天前
+        移除
+        移除设备？
+        将从“我的设备”中移除 {name}，之后不会再显示。
+        移除
+        取消
         """),
         ("zh-Hant", """
         TailRemote · 僅本機
@@ -313,6 +328,11 @@ extension AppLanguage {
         {n} 分鐘前
         {n} 小時前
         {n} 天前
+        移除
+        移除裝置？
+        將從「我的裝置」中移除 {name}，之後不會再顯示。
+        移除
+        取消
         """),
         ("ja", """
         TailRemote · ローカル
@@ -382,6 +402,11 @@ extension AppLanguage {
         {n}分前
         {n}時間前
         {n}日前
+        削除
+        デバイスを削除しますか？
+        {name} を「マイデバイス」から削除し、今後表示されなくなります。
+        削除
+        キャンセル
         """),
         ("ko", """
         TailRemote · 로컬
@@ -451,6 +476,11 @@ extension AppLanguage {
         {n}분 전
         {n}시간 전
         {n}일 전
+        제거
+        기기를 제거할까요?
+        {name}을(를) 내 기기에서 제거하며 다시 표시되지 않습니다.
+        제거
+        취소
         """),
         ("de", """
         TailRemote · Lokal
@@ -520,6 +550,11 @@ extension AppLanguage {
         vor {n} Min.
         vor {n} Std.
         vor {n} T.
+        Entfernen
+        Gerät entfernen?
+        „{name}“ wird aus „Meine Geräte“ entfernt und erscheint nicht wieder.
+        Entfernen
+        Abbrechen
         """),
         ("fr", """
         TailRemote · Local
@@ -589,6 +624,11 @@ extension AppLanguage {
         il y a {n} min
         il y a {n} h
         il y a {n} j
+        Supprimer
+        Supprimer l’appareil ?
+        « {name} » sera retiré de « Mes appareils » et n’apparaîtra plus.
+        Supprimer
+        Annuler
         """),
         ("es", """
         TailRemote · Local
@@ -658,6 +698,11 @@ extension AppLanguage {
         hace {n} min
         hace {n} h
         hace {n} d
+        Eliminar
+        ¿Eliminar dispositivo?
+        «{name}» se eliminará de «Mis dispositivos» y no volverá a aparecer.
+        Eliminar
+        Cancelar
         """),
         ("pt", """
         TailRemote · Local
@@ -727,6 +772,11 @@ extension AppLanguage {
         há {n} min
         há {n} h
         há {n} d
+        Remover
+        Remover dispositivo?
+        "{name}" será removido de "Meus dispositivos" e não aparecerá novamente.
+        Remover
+        Cancelar
         """),
     ]
 }

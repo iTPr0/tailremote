@@ -412,6 +412,7 @@ final class PeerRow {
     private let onConnect: (DesktopPeer) -> Void
     private let onWake: (DesktopPeer) -> Void
     private let onCopyURL: (DesktopPeer) -> Void
+    private let onDelete: (DesktopPeer) -> Void
 
     private let badge: IconBadge
     private let nameLabel: NSTextField
@@ -434,6 +435,8 @@ final class PeerRow {
 
     private let connectButton: ModernButton
     private let wakeButton: ModernButton
+    private let deleteButton = HubActionControl()
+    private let deleteIcon = NSImageView()
 
     init(
         peer: DesktopPeer,
@@ -445,12 +448,14 @@ final class PeerRow {
         onConnect: @escaping (DesktopPeer) -> Void,
         onWake: @escaping (DesktopPeer) -> Void,
         onCopyURL: @escaping (DesktopPeer) -> Void,
+        onDelete: @escaping (DesktopPeer) -> Void,
         onOpenTroubleshooting: @escaping () -> Void
     ) {
         self.currentPeer = peer
         self.onConnect = onConnect
         self.onWake = onWake
         self.onCopyURL = onCopyURL
+        self.onDelete = onDelete
 
         self.badge = IconBadge(
             size: 34,
@@ -510,6 +515,26 @@ final class PeerRow {
             guard let self else { return }
             self.onWake(self.currentPeer)
         }
+        deleteButton.translatesAutoresizingMaskIntoConstraints = false
+        deleteButton.focusRingCornerRadius = 6
+        deleteButton.pointingHandCursor = true
+        deleteButton.tracksHover = true
+        deleteButton.hoverFill = (.systemRed, 0, 0.14)
+        deleteButton.pinSize(width: 22, height: 22)
+        deleteIcon.translatesAutoresizingMaskIntoConstraints = false
+        deleteIcon.imageScaling = .scaleProportionallyDown
+        deleteIcon.image = HubTheme.symbolImage("trash", size: 11, weight: .medium)
+        deleteIcon.contentTintColor = .secondaryLabelColor
+        deleteButton.addSubview(deleteIcon)
+        deleteIcon.pinCenter(in: deleteButton)
+        let icon = deleteIcon
+        deleteButton.onAppearance = { _, _, hovering in
+            icon.contentTintColor = hovering ? .systemRed : .secondaryLabelColor
+        }
+        deleteButton.onClick = { [weak self] in
+            guard let self else { return }
+            self.onDelete(self.currentPeer)
+        }
 
         let textStack = HubTheme.makeStack([
             nameButton,
@@ -519,7 +544,7 @@ final class PeerRow {
         ], orientation: .vertical, alignment: .leading, spacing: 2)
 
         let spacer = HubTheme.makeSpacer(priority: .init(1))
-        let row = HubTheme.makeStack([badge.view, textStack, spacer, connectButton, wakeButton], orientation: .horizontal, alignment: .centerY, spacing: 12)
+        let row = HubTheme.makeStack([badge.view, textStack, spacer, deleteButton, connectButton, wakeButton], orientation: .horizontal, alignment: .centerY, spacing: 12)
         view.addSubview(row)
         row.pinEdges(to: view, horizontal: 16, vertical: 10)
 
@@ -640,5 +665,8 @@ final class PeerRow {
             wakeButton.isLoading = isWaking
             wakeButton.isEnabled = !isWaking
         }
+        deleteButton.toolTip = lang.t("devices.remove")
+        deleteButton.customAccessibilityLabel = lang.t("devices.remove")
+        deleteButton.customAccessibilityValue = peer.name
     }
 }

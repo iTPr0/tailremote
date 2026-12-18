@@ -420,6 +420,53 @@ std::optional<CachedPeerWol> findCachedPeer(std::string_view query) {
     return best ? std::optional<CachedPeerWol>(*best) : std::nullopt;
 }
 
+std::vector<std::string> hiddenPeerKeys() {
+    std::vector<std::string> out;
+    auto doc = settings::read();
+    doc["hiddenPeers"].forEachObject([&](std::string_view key, JsonVal) {
+        out.emplace_back(key);
+    });
+    return out;
+}
+
+bool peerHidden(const std::vector<std::string>& hidden, std::string_view id, std::string_view dns) {
+    auto matches = [](const std::string& key, std::string_view v) {
+        return !v.empty() && key == v;
+    };
+    for (const auto& key : hidden) {
+        if (matches(key, id) || matches(key, dns)) return true;
+    }
+    return false;
+}
+
+bool forgetPeer(std::string_view id, std::string_view dns) {
+    id = trimAscii(id);
+    dns = trimAscii(dns);
+    if (id.empty() && dns.empty()) return false;
+
+    // Collect wolPeers map keys that belong to this peer (key match or entry dns match).
+    std::vector<std::string> wolKeys;
+    {
+        auto doc = settings::read();
+        doc["wolPeers"].forEachObject([&](std::string_view key, JsonVal val) {
+            if ((!id.empty() && key == id) ||
+                (!dns.empty() && (key == dns || val.str("dns") == dns))) {
+                wolKeys.emplace_back(key);
+            }
+        });
+    }
+
+    std::string err;
+    const bool ok = settings::update([&](MutJsonVal root) {
+        auto wolMap = root.ensureObj("wolPeers");
+        for (const auto& k : wolKeys) wolMap.erase(k.c_str());
+        auto hidden = root.ensureObj("hiddenPeers");
+        if (!id.empty()) { std::string k(id); hidden.set(k.c_str(), true); }
+        if (!dns.empty()) { std::string k(dns); hidden.set(k.c_str(), true); }
+    }, &err);
+    return ok;
+}
+
 WakeResult wakeInterfaces(const std::vector<LanInterface>& interfaces, std::string_view broadcastOverride,
                           const std::vector<TailnetPeer>& onlinePeers, std::string_view localDeviceName) {
     if (interfaces.empty()) return {false, false, {}, {}, "No cached LAN interfaces available for Wake-on-LAN.", 404};

@@ -82,10 +82,12 @@ void sortPeersByName(std::vector<TailnetPeer>& list) {
 std::vector<TailnetPeer> availableDesktops(
     const std::vector<TailnetPeer>& peers,
     std::function<void(const std::vector<TailnetPeer>&)> onPartial) {
+    const auto hidden = wol::hiddenPeerKeys();
     std::vector<TailnetPeer> desktopPeers;
     desktopPeers.reserve(peers.size());
     for (const auto& p : peers) {
-        if (p.online && isDesktopOs(p.os) && validDns(p.dns)) {
+        if (p.online && isDesktopOs(p.os) && validDns(p.dns) &&
+            !wol::peerHidden(hidden, p.id, p.dns)) {
             desktopPeers.push_back(p);
         }
     }
@@ -214,6 +216,7 @@ std::vector<TailnetPeer> availableDesktops(
         }
         for (const auto& c : cached) {
             if (c.lan.empty()) continue;
+            if (wol::peerHidden(hidden, c.id, c.dns)) continue;
             if ((!c.id.empty() && containsValue(onlineKeys, c.id)) ||
                 (!c.dns.empty() && containsValue(onlineKeys, c.dns))) {
                 continue;

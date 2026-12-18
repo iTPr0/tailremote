@@ -81,6 +81,17 @@ static bool probe_start_handle(const tr_curl_t *curl, void *multi, tr_probe_job_
     return true;
 }
 
+static bool peer_is_hidden(char hidden[][256], size_t hidden_n,
+                           const char *id, const char *dns) {
+    for (size_t i = 0; i < hidden_n; ++i) {
+        if ((id && id[0] && strcmp(hidden[i], id) == 0) ||
+            (dns && dns[0] && strcmp(hidden[i], dns) == 0)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static size_t probe_peers_discover(const tr_curl_t *curl, atomic_bool *stop_flag,
                                    tr_panel_peer_t *out_peers, size_t max_peers) {
     if (!out_peers || max_peers == 0) return 0;
@@ -89,6 +100,9 @@ static size_t probe_peers_discover(const tr_curl_t *curl, atomic_bool *stop_flag
     if (tr_tailscale_query(&ts, TR_TS_DEFAULT_HTTPS_PORT) != 0) {
         return 0;
     }
+
+    char hidden[TR_WOL_MAX_HIDDEN_PEERS][256];
+    size_t hidden_n = tr_wol_hidden_load(hidden, TR_WOL_MAX_HIDDEN_PEERS);
 
     tr_wol_cached_peer_t wol_updates[TR_WOL_MAX_CACHED_PEERS];
     size_t wol_update_count = 0;
@@ -100,6 +114,7 @@ static size_t probe_peers_discover(const tr_curl_t *curl, atomic_bool *stop_flag
         const tr_ts_peer_t *tp = &ts.peers[i];
         if (!is_desktop_os(tp->os)) continue;
         if (!tp->online) continue;
+        if (peer_is_hidden(hidden, hidden_n, tp->id, tp->dns)) continue;
         const char *host = tp->dns[0] ? tp->dns : tp->ipv4;
         if (!host[0]) continue;
 
@@ -300,6 +315,7 @@ static size_t probe_peers_discover(const tr_curl_t *curl, atomic_bool *stop_flag
     for (size_t i = 0; i < ts.peer_count && out_count < max_peers; ++i) {
         const tr_ts_peer_t *tp = &ts.peers[i];
         if (!is_desktop_os(tp->os) || tp->online) continue;
+        if (peer_is_hidden(hidden, hidden_n, tp->id, tp->dns)) continue;
         const tr_wol_cached_peer_t *cached =
             tr_wol_cache_find_by_id_or_dns(wol_cache, wol_count, tp->id, tp->dns);
         if (!cached) continue;
@@ -456,15 +472,19 @@ void tr_panel_poll_peer_probe_result(tr_wl_panel_t *p) {
         p->state.peers_scanning = false;
         if (has_res) {
             merge_probed_peers(&p->state, fresh, fresh_count);
+            p->state.pending_remove_idx = -1;
+            p->state.pending_remove_until_ms = 0;
             if (p->pressed.kind == TR_HIT_PEER_ACTION ||
                 p->pressed.kind == TR_HIT_PEER_NAME ||
-                p->pressed.kind == TR_HIT_PEER_ROW) {
+                p->pressed.kind == TR_HIT_PEER_ROW ||
+                p->pressed.kind == TR_HIT_PEER_REMOVE) {
                 p->pressed.kind = TR_HIT_NONE;
                 p->pressed.peer_index = -1;
             }
             if (p->hovered.kind == TR_HIT_PEER_ACTION ||
                 p->hovered.kind == TR_HIT_PEER_NAME ||
-                p->hovered.kind == TR_HIT_PEER_ROW) {
+                p->hovered.kind == TR_HIT_PEER_ROW ||
+                p->hovered.kind == TR_HIT_PEER_REMOVE) {
                 p->hovered.kind = TR_HIT_NONE;
                 p->hovered.peer_index = -1;
             }

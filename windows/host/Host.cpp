@@ -7,6 +7,7 @@
 #include "I18n.h"
 #include "Service.h"
 #include "VirtualDisplay.h"
+#include "WakeOnLAN.h"
 #include "WinFs.h"
 #include <algorithm>
 #include <charconv>
@@ -393,6 +394,20 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             complete = !progDisc.running || quitting.load();
         }
         writePeers(snapshot, complete);
+    });
+    server.Post("/api/peers/remove", [&](const Req& r, Res& res){
+        if (!local(r) || test) return replyError(res, "Local settings required", 403);
+        auto bodyDoc = parseBody(r.body);
+        if (!bodyDoc || !bodyDoc.root().isObject()) {
+            return replyError(res, "Invalid JSON body.", 400);
+        }
+        auto body = bodyDoc.root();
+        if (!wol::forgetPeer(body.str("id"), body.str("dns"))) {
+            return replyError(res, "Nothing to remove.", 404);
+        }
+        auto outDoc = MutJsonDoc::object();
+        outDoc.root().set("ok", true);
+        reply(res, outDoc);
     });
     server.Post("/api/settings", [&](const Req& r,Res& res){
         if (!local(r) || test) return replyError(res, "Local settings required", 403);

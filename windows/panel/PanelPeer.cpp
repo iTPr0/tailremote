@@ -166,7 +166,8 @@ RECT peerRelayLinkRect(size_t index) {
         return {};
 
     float btnW = peerActionButtonWidth(bw);
-    float btnX = float(bw) - pxf(15.0f) - btnW;
+    // Leave room for the delete (×) button sitting left of the action pill.
+    float btnX = float(bw) - pxf(15.0f) - btnW - pxf(42.0f);
 
     const float baseX = pxf(60.0f);
     const float barW = pxf(2.5f);
@@ -178,7 +179,7 @@ RECT peerRelayLinkRect(size_t index) {
     std::string relayTag;
     std::wstring sub = peerRelaySubtitle(peers[index], relayTag);
     const float textW = std::min(measureTextWidth(sub, fmtSmall.Get()), maxSubW);
-    const float rightLocal = std::min(btnX - pxf(8.0f), subX + textW + iconGap + iconR * 2.0f + pxf(2.0f));
+    const float rightLocal = std::min(btnX, subX + textW + iconGap + iconR * 2.0f + pxf(2.0f));
 
     RECT rc{
         c.rect.left + int(std::floor(baseX - pxf(2.0f))),
@@ -194,6 +195,27 @@ RECT peerRelayLinkRect(size_t index) {
             return {};
         return clipped;
     }
+    return rc;
+}
+
+RECT peerDeleteRect(size_t index) {
+    if (index >= peers.size() || FirstPeer + index >= controls.size())
+        return {};
+    const auto &c = controls[FirstPeer + index];
+    if (!c.visible)
+        return {};
+    const int bw = c.rect.right - c.rect.left;
+    const int bh = c.rect.bottom - c.rect.top;
+    if (bw <= 0 || bh <= 0)
+        return {};
+    const float delSize = pxf(26.0f);
+    const bool hasAction = peers[index].available || peers[index].canWake;
+    const float rightEdge = hasAction ? (float(bw) - pxf(15.0f) - peerActionButtonWidth(bw) - pxf(8.0f))
+                                      : (float(bw) - pxf(15.0f));
+    const float x = rightEdge - delSize;
+    const float y = (float(bh) - delSize) * 0.5f;
+    RECT rc{c.rect.left + int(std::floor(x)), c.rect.top + int(std::floor(y)),
+            c.rect.left + int(std::ceil(x + delSize)), c.rect.top + int(std::ceil(y + delSize))};
     return rc;
 }
 
