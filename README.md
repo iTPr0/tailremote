@@ -21,14 +21,11 @@ TailRemote é um host nativo que transforma qualquer navegador em cliente de ace
 
 ## Download
 
-[![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe)
-[![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.dmg)
-[![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)](https://github.com/iTPr0/tailremote/releases/latest/download/tailremote-x86_64.pkg.tar.zst)
-
 | | Windows | macOS | Linux |
 | :--- | :--- | :--- | :--- |
-| **Arquivo** | [setup.exe](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) · [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64.zip) | [.dmg](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.dmg) · [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.zip) | [.pkg.tar.zst](https://github.com/iTPr0/tailremote/releases/latest/download/tailremote-x86_64.pkg.tar.zst) |
-| **Tamanho** | 500 KB · 640 KB | 580 KB · 770 KB | 280 KB |
+| **Instalador** | [![Windows](https://img.shields.io/badge/setup.exe-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64-setup.exe) | [![macOS](https://img.shields.io/badge/TailRemote.dmg-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.dmg) | [![Linux](https://img.shields.io/badge/tailremote.pkg-FCC624?style=flat-square&logo=linux&logoColor=black)](https://github.com/iTPr0/tailremote/releases/latest/download/tailremote-x86_64.pkg.tar.zst) |
+| **Portátil** | [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-windows-x64.zip) | [zip](https://github.com/iTPr0/tailremote/releases/latest/download/TailRemote-arm64.zip) | — |
+| **Tamanho** | 500 KB | 580 KB | 280 KB |
 
 </div>
 
