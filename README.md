@@ -100,6 +100,12 @@ cmake --build linux/build
 
 ---
 
+## Suporte
+
+[Reportar problema](https://github.com/iTPr0/tailremote/issues)
+
+---
+
 <div align="center">
 
 <small>
