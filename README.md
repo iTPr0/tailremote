@@ -100,13 +100,6 @@ cmake --build linux/build
 
 ---
 
-## Documentação
-
-- [Desenvolvimento](docs/DEVELOPMENT.md) · [Segurança](SECURITY.md) · [Windows](windows/README.md)
-- [README original](https://github.com/LewisOrton/tailremote#readme)
-
----
-
 <div align="center">
 
 <small>
