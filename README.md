@@ -101,9 +101,11 @@ cmake --build linux/build
 
 </details>
 
-### Suporte
+<div align="center">
 
-[Reportar problema](https://github.com/iTPr0/tailremote/issues)
+[![Suporte](https://img.shields.io/badge/Suporte-Reportar%20problema-3178c6?style=flat-square&logo=github&logoColor=white)](https://github.com/iTPr0/tailremote/issues)
+
+</div>
 
 <div align="center">
 
