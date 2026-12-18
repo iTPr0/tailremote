@@ -122,8 +122,9 @@ Pedidos pendentes expiram em ~2 min · aprovados liberados por 20s · negados bl
 ```sh
 tailremote start                                # Inicia o host e imprime a URL
 tailremote status                               # URL, telas, sessões, dispositivos
-tailremote password set <senha>                 # Senha de acesso (fork)
-tailremote approval on                          # Aprovação manual (fork)
+tailremote password set <senha>                 # Senha de acesso
+tailremote approval on                          # Aprovação manual de conexões
+tailremote approval devices                     # Lista dispositivos aprovados
 tailremote wake <peer|mac>                      # Acorda dispositivo suspenso
 tailremote display add --width 1920 --height 1080 --hidpi  # Tela virtual HiDPI
 tailremote stop                                 # Para o host
@@ -159,7 +160,7 @@ Veja **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** para detalhes.
 - **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** — build, testes e arquitetura
 - **[SECURITY.md](SECURITY.md)** — política de segurança e relato de vulnerabilidades
 - **[windows/README.md](windows/README.md)** — detalhes do host Windows
-- **Outros idiomas:** [English](README.md) · [docs/i18n/](docs/i18n/)
+- **English:** [README original (upstream)](https://github.com/LewisOrton/tailremote#readme)
 
 <br />
 
