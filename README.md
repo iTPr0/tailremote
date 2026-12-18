@@ -6,7 +6,7 @@
 
 <br />
 
-# TailRemote
+### TailRemote
 
 **Acesso remoto de 0,5 MB via Tailscale e LAN.**
 
@@ -15,11 +15,7 @@
 
 </div>
 
-<br />
-
 TailRemote é um host nativo que transforma qualquer navegador em cliente de acesso remoto — sem instalar apps, sem relay, sem conta. HEVC por hardware até 120fps, P2P via WebRTC.
-
----
 
 <div align="center">
 
@@ -32,15 +28,11 @@ TailRemote é um host nativo que transforma qualquer navegador em cliente de ace
 
 </div>
 
----
-
 ## Início rápido
 
 1. Instale o host no PC que deseja controlar
 2. Ative HTTPS no [Tailscale](https://login.tailscale.com/admin/dns) (ou use LAN/VPN)
 3. Abra `https://<maquina>.ts.net:7443` em qualquer navegador
-
----
 
 ## O que este fork adiciona
 
@@ -58,8 +50,6 @@ flowchart LR
   D -->|Não| N["Acesso negado"]
 ```
 
----
-
 ## Comparação
 
 | | TailRemote | TeamViewer | RustDesk |
@@ -69,8 +59,6 @@ flowchart LR
 | **Sem relay** | ✅ | ❌ | Auto-hospedado |
 | **HEVC 120fps** | ✅ | ❌ | Parcial |
 | **Senha + aprovação** | ✅ (fork) | Pago | ❌ |
-
----
 
 ## CLI
 
@@ -102,13 +90,9 @@ cmake --build linux/build
 
 </details>
 
----
-
-## Suporte
+### Suporte
 
 [Reportar problema](https://github.com/iTPr0/tailremote/issues)
-
----
 
 <div align="center">
 
