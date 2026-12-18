@@ -43,15 +43,14 @@ Fork do [TailRemote](https://github.com/LewisOrton/tailremote) com controle de a
 
 ### Como funciona a aprovação
 
-```
-  ┌──────────┐         ┌────────────────┐         ┌──────────────────┐
-  │  Viewer  │ ──────► │ PC hospedeiro  │ ──────► │  Diálogo na tela │
-  │(navegador)│        │  (TailRemote)  │         │ Aprovar/Rejeitar │
-  └──────────┘         └────────────────┘         └──────────────────┘
-       ▲                      │                            │
-       │                      ▼                            │
-       └────────── "Aguardando aprovação…" ◄───────────────┘
-                      (poll a cada 3s)
+```mermaid
+flowchart LR
+    V(["Viewer<br/>(navegador)"]) -->|"abre o link"| H["PC hospedeiro<br/>TailRemote"]
+    H -->|"solicitação de acesso"| P{{"Aguardando aprovação…<br/><i>poll a cada 3s</i>"}}
+    P --> D["Diálogo na tela<br/>Aprovar / Rejeitar / Cancelar"]
+    D -->|"Aprovar"| OK["Conectado"]
+    D -->|"Rejeitar"| NO["Acesso negado<br/><i>IP bloqueado por 2 min</i>"]
+    D -->|"timeout 60s"| NO
 ```
 
 - Pedidos pendentes expiram em ~2 minutos · aprovados liberados por 20s · negados bloqueados por 2 min
