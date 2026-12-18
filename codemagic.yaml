@@ -28,7 +28,7 @@ workflows:
       cache_paths:
         - tailrtc/.deps
     environment:
-      xcode: latest
+      xcode: "16.4"
       vars:
         ESBUILD_VERSION: "0.28.2"
     scripts:
@@ -67,24 +67,32 @@ workflows:
           set -e
           ./tailrtc/scripts/build_mbedtls_min.sh
 
-      - name: Build e empacotamento
+      - name: Build release (build.sh)
+        script: |
+          set -e
+          TAILREMOTE_UI_TEST=0 ./macos/build.sh --release
+
+      - name: Empacotamento (zip/tar.xz/dmg)
         script: |
           set -e
           V="$(cat .cm-version)"
           ARCH="$(uname -m)"
-          TAILREMOTE_UI_TEST=0 ./macos/build.sh --release
           APP="macos/.build/TailRemote.app"
           DIST="macos/dist"
           rm -rf "$DIST"; mkdir -p "$DIST"
           BASE="TailRemote-${V}-${ARCH}"
+          echo "Empacotando ${BASE}..."
           ditto -c -k --keepParent "$APP" "$DIST/${BASE}.zip"
+          echo "zip ok"
           COPYFILE_DISABLE=1 tar -C macos/.build -cf - TailRemote.app | xz -9e > "$DIST/${BASE}.tar.xz"
+          echo "tar.xz ok"
           STAGING="$DIST/.dmg-staging"
           rm -rf "$STAGING"; mkdir -p "$STAGING"
           cp -R "$APP" "$STAGING/TailRemote.app"
           ln -s /Applications "$STAGING/Applications"
           hdiutil create -volname "TailRemote" -srcfolder "$STAGING" -fs HFS+ -fsargs "-c c=64,a=16,e=16" -layout NONE -ov -format ULMO "$DIST/${BASE}.dmg" >/dev/null
           rm -rf "$STAGING"
+          echo "dmg ok"
           ls -lh "$DIST"
 
       - name: Smoke gate
