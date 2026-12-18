@@ -981,7 +981,7 @@ actor HostHTTPServer {
                 return HostResponse(status: 200, type: resource.mime, body: inlined, extraHeaders: ["Cache-Control": "no-store"])
             }
             return HostResponse(status: 200, type: resource.mime, body: outBody,
-                                extraHeaders: injected ? ["Cache-Control": "no-store"] : [])
+                                extraHeaders: injected ? ["Cache-Control": "no-store"] : [:])
         }
         if resource.file == "icon-180.png", let png = appleTouchIconProvider?() ?? Self.cachedAppleTouchIconPNG {
             return HostResponse(status: 200, type: "image/png", body: png, extraHeaders: [

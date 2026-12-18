@@ -180,23 +180,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         let initialAccessAuth = SettingsStore.loadAccessAuth()
-        await server.setAccessAuth(password: initialAccessAuth.password, token: initialAccessAuth.token)
         host.onAccessAuthChanged = { [server] config in
             await server?.setAccessAuth(password: config.password, token: config.token)
         }
-        await server.setAccessApproval(
-            enabled: SettingsStore.loadAccessApproval(),
-            peers: SettingsStore.loadApprovedPeers()
-        )
         host.accessApprovalStatus = { [server] in
             await server?.accessApprovalStatusPayload() ?? [:]
         }
-        await server.setAccessApprovalHandler { [weak self] requestID, ip in
-            Task { @MainActor in
-                self?.presentAccessApproval(requestID: requestID, ip: ip)
-            }
-        }
         Task {
+            await server.setAccessAuth(password: initialAccessAuth.password, token: initialAccessAuth.token)
+            await server.setAccessApproval(
+                enabled: SettingsStore.loadAccessApproval(),
+                peers: SettingsStore.loadApprovedPeers()
+            )
+            await server.setAccessApprovalHandler { [weak self] requestID, ip in
+                Task { @MainActor in
+                    self?.presentAccessApproval(requestID: requestID, ip: ip)
+                }
+            }
             do { try await server.run() }
             catch {
                 startupError = error.localizedDescription

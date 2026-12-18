@@ -458,7 +458,7 @@ enum TailRemoteCLI {
         next.password = password
         if !password.isEmpty { next.token = DirectNetworkConfig.generateToken() }
 
-        let payload: [String: Any] = ["password": password]
+        let payload = (try? JSONSerialization.data(withJSONObject: ["password": password])) ?? Data("{}".utf8)
         let result = localRequest(method: "POST", path: "/api/access", body: payload, timeout: 10)
         switch result {
         case .notRunning:
@@ -505,8 +505,8 @@ enum TailRemoteCLI {
             return fail("Usage: tailremote approval [on|off|status|devices]")
         }
         let enable = action == "on"
-        let payload: [String: Any] = ["enabled": enable]
-        let result = localRequest(method: "POST", path: "/api/access/approval", body: payload, timeout: 10)
+        let json = enable ? "{\"enabled\":true}" : "{\"enabled\":false}"
+        let result = localRequest(method: "POST", path: "/api/access/approval", body: Data(json.utf8), timeout: 10)
         switch result {
         case .notRunning:
             SettingsStore.saveAccessApproval(enable)
