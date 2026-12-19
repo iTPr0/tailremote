@@ -1,4 +1,4 @@
-name: Build Windows (Unsigned)
+name: Build Binaries (Unsigned)
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'windows/**'
+      - 'linux/**'
       - 'tailrtc/**'
       - 'shared/**'
       - 'web/**'
@@ -18,6 +19,7 @@ on:
       - main
     paths:
       - 'windows/**'
+      - 'linux/**'
       - 'tailrtc/**'
       - 'shared/**'
       - 'web/**'
@@ -138,3 +140,60 @@ jobs:
             dist/TailRemote-${{ steps.meta.outputs.version }}-windows-x64.zip
             dist/TailRemote-${{ steps.meta.outputs.version }}-windows-x64-setup.exe
           if-no-files-found: error
+
+  build-linux-arch:
+    name: Build Linux Arch x86_64
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Resolve build version
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" && "${GITHUB_REF_NAME:-}" =~ ^[vV]?([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+            VERSION="${BASH_REMATCH[1]}"
+          else
+            VERSION="$(sed -n 's/^set(TAILREMOTE_VERSION "\([^"]*\)".*/\1/p' windows/CMakeLists.txt | head -n 1)"
+            VERSION="${VERSION#v}"
+            VERSION="${VERSION:-2.0.0}"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Arch build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            cmake ninja pkgconf wayland wayland-protocols libpipewire wl-clipboard \
+            curl openssl bzip2 tar zstd python nodejs npm
+          npm install --prefix /opt/tailremote-esbuild --no-save --ignore-scripts "esbuild@${ESBUILD_VERSION}"
+          ESBUILD_BIN="/opt/tailremote-esbuild/node_modules/@esbuild/linux-x64/bin/esbuild"
+          [[ -x "$ESBUILD_BIN" ]] || { echo "::error::Pinned esbuild binary not found at $ESBUILD_BIN"; exit 1; }
+          ACTUAL_VER="$("$ESBUILD_BIN" --version)"
+          [[ "$ACTUAL_VER" == "$ESBUILD_VERSION" ]] || { echo "::error::Expected esbuild ${ESBUILD_VERSION}, got ${ACTUAL_VER}"; exit 1; }
+          chmod -R a+rX /opt/tailremote-esbuild
+          echo "ESBUILD_PATH=$ESBUILD_BIN" >> "$GITHUB_ENV"
+
+      - name: Build Arch package
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          PKGVER="${VERSION//-/_}"
+          useradd -m builder
+          WORK_DIR="/tmp/tailremote-arch-pkg"
+          mkdir -p "$WORK_DIR" dist
+          cp linux/packaging/arch/PKGBUILD linux/packaging/arch/tailremote.install "$WORK_DIR/"
+          sed -i "s/^pkgver=.*/pkgver=${PKGVER}/" "$WORK_DIR/PKGBUILD"
+          chown -R builder:builder "$WORK_DIR"
+          chmod -R a+rX "$PWD"
+          echo 'COMPRESSZST=(zstd -c -T0 -19 -)' >> /etc/makepkg.conf
+          su - builder -c "cd '$WORK_DIR' && TAILREMOTE_SRC_DIR='$PWD' ESBUILD_PATH='$ESBUILD_PATH' ESBUILD_VERSION='$ESBUILD_VERSION' makepkg -f --noconfirm"
+          cp "$WORK_DIR"/tailremote-*.pkg.tar.zst dist/
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: linux-arch-x86_64
+          if-no-files-found: error
+          path: dist/tailremote-*.pkg.tar.zst
