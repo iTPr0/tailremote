@@ -16,11 +16,7 @@ workflows:
     max_build_duration: 60
     triggering:
       events:
-        - push
         - tag
-      branch_patterns:
-        - pattern: 'main'
-          include: true
       tag_patterns:
         - pattern: 'v*'
           include: true
