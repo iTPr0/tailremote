@@ -90,7 +90,10 @@ fi
 if [[ ! -f "$TARBALL_PATH" ]]; then
     echo "Downloading Mbed TLS ${MBEDTLS_VERSION}..."
     TMP_TARBALL="${TARBALL_PATH}.tmp.$$"
-    curl -fsSL --retry 3 --retry-delay 2 -o "$TMP_TARBALL" "$MBEDTLS_URL"
+    if ! curl -4 -fsSL --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 10 --speed-time 30 --speed-limit 1024 -o "$TMP_TARBALL" "$MBEDTLS_URL"; then
+        echo "Download via IPv4 falhou; tentando sem -4..." >&2
+        curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors --connect-timeout 10 --speed-time 30 --speed-limit 1024 -o "$TMP_TARBALL" "$MBEDTLS_URL"
+    fi
     ACTUAL_SHA="$(sha256_file "$TMP_TARBALL")"
     if [[ "$ACTUAL_SHA" != "$MBEDTLS_SHA256" ]]; then
         rm -f "$TMP_TARBALL"

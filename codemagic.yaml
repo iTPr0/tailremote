@@ -51,7 +51,7 @@ workflows:
             break
           done
           if command -v brew >/dev/null 2>&1; then
-            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install cmake xz gh
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install cmake xz gh mbedtls@3
           else
             echo "Homebrew não encontrado; usando ferramentas preinstaladas."
           fi
@@ -130,7 +130,21 @@ workflows:
           set -e
           export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
           cd "${CM_BUILD_DIR:-$PWD}"
-          bash ./tailrtc/scripts/build_mbedtls_min.sh
+          if ! bash ./tailrtc/scripts/build_mbedtls_min.sh; then
+            echo "Build mínimo do Mbed TLS falhou; verificando fallback do Homebrew..."
+            fallback=0
+            for prefix in /opt/homebrew/opt/mbedtls@3 /usr/local/opt/mbedtls@3 /opt/homebrew/opt/mbedtls /usr/local/opt/mbedtls; do
+              if [ -f "$prefix/lib/libmbedtls.a" ] && \
+                 [ -f "$prefix/lib/libmbedx509.a" ] && \
+                 [ -f "$prefix/lib/libmbedcrypto.a" ] && \
+                 [ -f "$prefix/include/mbedtls/build_info.h" ]; then
+                echo "Usando fallback Mbed TLS em $prefix"
+                fallback=1
+                break
+              fi
+            done
+            [ "$fallback" = "1" ] || exit 1
+          fi
 
       - name: Build release (build.sh)
         script: |
