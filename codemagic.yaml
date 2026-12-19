@@ -213,12 +213,13 @@ workflows:
       - name: Publicar no GitHub Release
         script: |
           set -e
-          if [ -z "${CM_TAG:-}" ]; then
-            echo "Build de branch detectado — publicação no GitHub Release é somente para tags."
+          V="$(cat .cm-version)"
+          EXACT_TAG="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+          if [ -z "$EXACT_TAG" ] && [ -z "${CM_TAG:-}" ]; then
+            echo "Build sem tag exata — publicação no GitHub Release pulada."
             exit 0
           fi
-          V="$(cat .cm-version)"
-          TAG="v${V}"
+          TAG="${EXACT_TAG:-v${V}}"
           if [ -z "${GH_TOKEN:-}" ]; then
             echo "ERRO: GH_TOKEN não está definido neste build."
             echo "Adicione a variável de ambiente GH_TOKEN (Secure) nas"
@@ -229,18 +230,14 @@ workflows:
           gh auth status || true
           FILES="$(ls macos/dist/TailRemote-${V}-* cm-aliases/TailRemote-* 2>/dev/null || true)"
           if [ -z "$FILES" ]; then
-            echo "Nenhum artefato encontrado — pulando upload."
-            exit 0
+            echo "ERRO: nenhum artefato macOS encontrado para ${TAG}."
+            ls -la macos/dist cm-aliases 2>/dev/null || true
+            exit 1
           fi
           if ! gh release view "$TAG" --repo "$CM_REPO_SLUG" >/dev/null 2>&1; then
-            if [ -n "$CM_TAG" ]; then
-              echo "Release ${TAG} não existe — criando..."
-              gh release create "$TAG" --repo "$CM_REPO_SLUG" \
-                --title "TailRemote ${TAG}" --notes "Release ${TAG}: assets macOS gerados pelo Codemagic; Windows/Linux pelo GitHub Actions."
-            else
-              echo "ERRO: Release ${TAG} não encontrado em ${CM_REPO_SLUG}."
-              exit 1
-            fi
+            echo "Release ${TAG} não existe — criando..."
+            gh release create "$TAG" --repo "$CM_REPO_SLUG" \
+              --title "TailRemote ${TAG}" --notes "Release ${TAG}: assets macOS gerados pelo Codemagic; Windows/Linux pelo GitHub Actions."
           fi
           gh release upload "$TAG" $FILES --repo "$CM_REPO_SLUG" --clobber
           echo "Assets macOS publicados em ${TAG}."
