@@ -217,6 +217,10 @@ workflows:
       - name: Publicar no GitHub Release
         script: |
           set -e
+          if [ -z "${CM_TAG:-}" ]; then
+            echo "Build de branch detectado — publicação no GitHub Release é somente para tags."
+            exit 0
+          fi
           V="$(cat .cm-version)"
           TAG="v${V}"
           if [ -z "${GH_TOKEN:-}" ]; then
