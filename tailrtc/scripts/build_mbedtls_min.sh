@@ -64,6 +64,14 @@ if [[ -f "$INSTALL_DIR/lib/libmbedtls.a" && \
 fi
 
 if ! command -v cmake >/dev/null 2>&1; then
+    for candidate in /opt/homebrew/bin/cmake /usr/local/bin/cmake /home/linuxbrew/.linuxbrew/bin/cmake; do
+        if [[ -x "$candidate" ]]; then
+            export PATH="$(dirname "$candidate"):$PATH"
+            break
+        fi
+    done
+fi
+if ! command -v cmake >/dev/null 2>&1; then
     echo "Error: cmake is required to build minimal Mbed TLS." >&2
     exit 1
 fi

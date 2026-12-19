@@ -37,8 +37,54 @@ workflows:
       - name: Instalar dependências
         script: |
           set -e
-          brew install cmake node xz gh || true
+          # Cada script do Codemagic roda em um subshell; o PATH ajustado aqui
+          # precisa ser persistido em $CM_ENV para os steps seguintes.
+          for brew_bin in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+            if [ ! -x "$brew_bin" ]; then
+              continue
+            fi
+            brew_dir="$(dirname "$brew_bin")"
+            case ":$PATH:" in
+              *":$brew_dir:"*) ;;
+              *) PATH="$brew_dir:$PATH"; export PATH ;;
+            esac
+            break
+          done
+          if command -v brew >/dev/null 2>&1; then
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install cmake xz gh
+          else
+            echo "Homebrew não encontrado; usando ferramentas preinstaladas."
+          fi
+          for cmd in cmake xz gh node npm python3; do
+            if ! command -v "$cmd" >/dev/null 2>&1; then
+              echo "ERRO: dependência obrigatória ausente: $cmd" >&2
+              exit 1
+            fi
+          done
           npm install -g --ignore-scripts "esbuild@${ESBUILD_VERSION}"
+          ESBUILD_BIN="$(command -v esbuild || true)"
+          if [ -z "$ESBUILD_BIN" ]; then
+            NPM_GLOBAL_BIN="$(npm prefix -g 2>/dev/null || true)/bin"
+            for candidate in "$NPM_GLOBAL_BIN/esbuild" /opt/homebrew/bin/esbuild /usr/local/bin/esbuild; do
+              if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+                ESBUILD_BIN="$candidate"
+                break
+              fi
+            done
+          fi
+          if [ -z "$ESBUILD_BIN" ] || [ ! -x "$ESBUILD_BIN" ]; then
+            echo "ERRO: esbuild ${ESBUILD_VERSION} não encontrado após npm install -g." >&2
+            exit 1
+          fi
+          ESBUILD_VER="$("$ESBUILD_BIN" --version)"
+          if [ "$ESBUILD_VER" != "$ESBUILD_VERSION" ]; then
+            echo "ERRO: esbuild esperado ${ESBUILD_VERSION}, encontrado ${ESBUILD_VER} (${ESBUILD_BIN})." >&2
+            exit 1
+          fi
+          if [ -n "${CM_ENV:-}" ]; then
+            echo "PATH=$PATH" >> "$CM_ENV"
+            echo "ESBUILD_PATH=$ESBUILD_BIN" >> "$CM_ENV"
+          fi
           # SwiftPM falha ao baixar artefatos binários (WebRTC.xcframework)
           # porque consulta credenciais do github.com no keychain e a sessão
           # SSH não permite interação (-25308). Remove itens github.com e
@@ -82,7 +128,9 @@ workflows:
       - name: Mbed TLS
         script: |
           set -e
-          ./tailrtc/scripts/build_mbedtls_min.sh
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          cd "${CM_BUILD_DIR:-$PWD}"
+          bash ./tailrtc/scripts/build_mbedtls_min.sh
 
       - name: Build release (build.sh)
         script: |
