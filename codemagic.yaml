@@ -240,6 +240,12 @@ workflows:
               --title "TailRemote ${TAG}" --notes "Release ${TAG}: assets macOS gerados pelo Codemagic; Windows/Linux pelo GitHub Actions."
           fi
           gh release upload "$TAG" $FILES --repo "$CM_REPO_SLUG" --clobber
+
+          SHADIR="cm-sha256"
+          rm -rf "$SHADIR"; mkdir -p "$SHADIR"
+          for f in $FILES; do cp "$f" "$SHADIR/"; done
+          (cd "$SHADIR" && shasum -a 256 TailRemote-* > SHA256SUMS-macOS.txt && for f in TailRemote-*; do shasum -a 256 "$f" > "${f}.sha256"; done)
+          gh release upload "$TAG" "$SHADIR"/*.sha256 "$SHADIR"/SHA256SUMS-macOS.txt --repo "$CM_REPO_SLUG" --clobber
           echo "Assets macOS publicados em ${TAG}."
     artifacts:
       - macos/dist/TailRemote-*.zip
