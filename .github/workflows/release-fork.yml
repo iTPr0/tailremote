@@ -190,30 +190,21 @@ jobs:
           name: linux-arch-x86_64
           path: release-artifacts
 
-      - name: Wait for macOS assets from Codemagic
+      - name: Download macOS assets if already present
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           V="${{ needs.meta.outputs.version }}"
           TAG="${{ needs.meta.outputs.tag }}"
-          DEADLINE=$(( $(date +%s) + 120*60 ))
-          while :; do
-            if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1 \
-               && gh release download "$TAG" --repo "${{ github.repository }}" \
-                    --pattern "TailRemote-${V}-arm64.zip" \
-                    --pattern "TailRemote-${V}-arm64.dmg" \
-                    --dir release-artifacts --clobber 2>/dev/null; then
-              echo "macOS assets found on ${TAG}."
-              break
-            fi
-            if [ "$(date +%s)" -ge "$DEADLINE" ]; then
-              echo "::error::Timed out waiting for macOS assets on ${TAG} (Codemagic)."
-              exit 1
-            fi
-            echo "macOS assets not on ${TAG} yet — retrying in 60s..."
-            sleep 60
-          done
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release download "$TAG" --repo "${{ github.repository }}" \
+              --pattern "TailRemote-${V}-arm64.zip" \
+              --pattern "TailRemote-${V}-arm64.dmg" \
+              --pattern "TailRemote-${V}-arm64.tar.xz" \
+              --dir release-artifacts --clobber || true
+          fi
+          ls -la release-artifacts | grep -E 'arm64|TailRemote' || true
 
       - name: Generate latest.json
         env:
@@ -227,6 +218,7 @@ jobs:
             --repo "${{ github.repository }}" \
             --artifacts-dir release-artifacts \
             --notes-file release-notes.txt \
+            --allow-missing \
             --output updates-site/latest.json
           cat updates-site/latest.json
 

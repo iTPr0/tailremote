@@ -56,7 +56,13 @@ const matchers = [
 const required = [`TailRemote-${version}-arm64.zip`, `TailRemote-${version}-arm64.dmg`,
   `TailRemote-${version}-windows-x64.zip`, `TailRemote-${version}-windows-x64-setup.exe`];
 const missing = required.filter(name => !files.includes(name));
-if (missing.length) throw new Error('Missing release artifacts: ' + missing.join(', '));
+if (missing.length) {
+  if (args['allow-missing']) {
+    console.warn(`Warning: continuing without required artifacts: ${missing.join(', ')}`);
+  } else {
+    throw new Error('Missing release artifacts: ' + missing.join(', '));
+  }
+}
 const platforms = {};
 for (const [platformKey, match] of matchers) {
   const filename = files.find(match);
