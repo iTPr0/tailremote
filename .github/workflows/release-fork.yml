@@ -14,6 +14,9 @@ on:
         description: 'Create GitHub Release as a draft'
         type: boolean
         default: false
+  push:
+    tags:
+      - 'v*'
 
 permissions:
   contents: write
@@ -34,15 +37,27 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_DRAFT: ${{ inputs.draft }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          VERSION="${INPUT_VERSION#v}"
+          set -euo pipefail
+          if [[ "$REF_TYPE" == "tag" && "$REF_NAME" =~ ^[vV]?([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+            VERSION="${BASH_REMATCH[1]}"
+          else
+            VERSION="${INPUT_VERSION#v}"
+          fi
+          if [[ -z "$VERSION" ]]; then
+            echo "::error::Não foi possível determinar a versão do release."
+            exit 1
+          fi
+          DRAFT="${INPUT_DRAFT:-false}"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "draft=${INPUT_DRAFT}" >> "$GITHUB_OUTPUT"
+          echo "draft=${DRAFT}" >> "$GITHUB_OUTPUT"
 
-  # NOTA: o build macOS foi movido para o Cirrus CI (.cirrus.yml) porque o
-  # GitHub Actions não estava provisionando runners macOS para este repo.
-  # O Cirrus publica os assets macOS direto no GitHub Release.
+  # NOTA: o build macOS roda no Codemagic (codemagic.yaml) porque o GitHub
+  # Actions não provisionava runners macOS de forma confiável para este repo.
+  # O Codemagic publica os assets macOS direto no GitHub Release.
 
   build-windows:
     needs: meta

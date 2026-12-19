@@ -240,7 +240,7 @@ workflows:
             if [ -n "$CM_TAG" ]; then
               echo "Release ${TAG} não existe — criando..."
               gh release create "$TAG" --repo "$CM_REPO_SLUG" \
-                --title "TailRemote ${TAG}" --notes "Build macOS (Codemagic CI)."
+                --title "TailRemote ${TAG}" --notes "Release ${TAG}: assets macOS gerados pelo Codemagic; Windows/Linux pelo GitHub Actions."
             else
               echo "ERRO: Release ${TAG} não encontrado em ${CM_REPO_SLUG}."
               exit 1
